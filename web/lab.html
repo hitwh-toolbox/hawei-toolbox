@@ -5777,7 +5777,7 @@ document.addEventListener('DOMContentLoaded',function(){ try{ dwFillUnits(); }ca
   // 离线：只在 https 下注册，避免 file:// 报错；只缓存大物实验所需静态资源
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('lab-sw.js?v=2.6.7-r39', { scope: './' }).catch(function () {});
+      navigator.serviceWorker.register('lab-sw.js?v=2.6.7-r40', { scope: './' }).catch(function () {});
     });
   }
 })();

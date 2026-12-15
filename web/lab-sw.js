@@ -1,7 +1,7 @@
 /* 大物实验离线缓存（只覆盖实验页需要的静态资源，不缓存反馈/评价 API）
    作用域是整个站点，但 fetch 里用白名单限制在 lab.html + libs/ + books/ + images/，
    否则会把评价页等整站一起缓存，更新会滞后。 */
-var CACHE = 'dw-lab-2.6.7-r39';
+var CACHE = 'dw-lab-2.6.7-r40';
 var CORE = ['./lab.html', './manifest.webmanifest',
   './libs/chart.umd.js?v=2.5.8', './libs/html2canvas.min.js?v=2.5.8',
   './libs/tex-svg.js?v=2.5.1'];
@@ -60,6 +60,5 @@ self.addEventListener('fetch', function (event) {
     });
   }));
 });
-
 
 
