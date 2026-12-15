@@ -84,7 +84,7 @@ public class IdeaVotePage {
             @Override
             public void fail(String msg) {
                 inner.removeAllViews();
-                inner.addView(introCard(a, Account.isAdmin(a), host, again));
+                inner.addView(introCard(a, Account.isStaff(a), host, again));
                 LinearLayout card = Ui.card(a);
                 card.addView(Ui.sectionTitle(a, "没加载出来"));
                 card.addView(Ui.failBox(a, msg, again));
@@ -96,7 +96,8 @@ public class IdeaVotePage {
     private static void render(final Activity a, final MainActivity host,
                                LinearLayout inner, final Runnable again, Map<String, Object> m) {
         inner.removeAllViews();
-        boolean admin = Net.Json.bool(m, "is_admin", Account.isAdmin(a));
+        boolean admin = Account.isStaff(a) || Net.Json.bool(m, "is_admin", false)
+                || Net.Json.bool(m, "can_manage", false);
         List<Object> ideas = Net.Json.arr(m, "ideas");
 
         inner.addView(introCard(a, admin, host, again));

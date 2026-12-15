@@ -125,6 +125,9 @@ DELETE /api/ideas/{id}
 现有投票页里的「新想法」「截止」「删除」对运营管理员开放。
 目前没有修改投票标题/选项的接口。
 
+`GET /api/ideas` 现在返回 `is_ops` 和 `can_manage`；运营管理员调用时 `can_manage=true`，
+并且未截止 / 未投票的想法也能看到票数。客户端按钮建议用 `can_manage` 控制。
+
 ### 3.2 老师/课程档案（只能修改）
 
 ```text

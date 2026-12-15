@@ -52,7 +52,8 @@ public class Stats {
         LinearLayout inner = Ui.column(a);
 
         LinearLayout head = Ui.card(a);
-        head.addView(Ui.tag(a, "管理员", Ui.soft(0xFF8A5A00), 0xFF8A5A00));
+        head.addView(Ui.tag(a, Account.isAdmin(a) ? "管理员" : "运营管理员",
+                Ui.soft(0xFF8A5A00), 0xFF8A5A00));
         TextView t = Ui.tv(a, "数据看板", 19f, Ui.TEXT_MAIN, true);
         t.setPadding(0, Ui.dp(a, 8), 0, 0);
         head.addView(t);

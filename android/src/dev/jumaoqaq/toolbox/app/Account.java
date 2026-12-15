@@ -76,7 +76,17 @@ public class Account {
         }
     }
 
-    public static boolean isAdmin(Context c) {        return sp(c).getBoolean("admin", false);
+    public static boolean isAdmin(Context c) {
+        return sp(c).getBoolean("admin", false);
+    }
+
+    public static boolean isOps(Context c) {
+        return sp(c).getBoolean("ops", false);
+    }
+
+    /** 完整管理员或运营管理员：可进入运营管理模块。 */
+    public static boolean isStaff(Context c) {
+        return isAdmin(c) || isOps(c);
     }
 
     public static int seq(Context c) {
@@ -124,7 +134,9 @@ public class Account {
         e.putString("token", token == null ? "" : token);
         if (user != null) {
             e.putString("nick", Net.Json.str(user, "nickname", ""));
-            e.putBoolean("admin", Net.Json.bool(user, "is_admin", false));
+            boolean sameUser = oldUid == newUid;
+            e.putBoolean("admin", Net.Json.bool(user, "is_admin", sameUser && isAdmin(c)));
+            e.putBoolean("ops", Net.Json.bool(user, "is_ops", sameUser && isOps(c)));
             e.putLong("uid", (long) Net.Json.num(user, "id", 0));
             e.putInt("seq", (int) Net.Json.num(user, "seq", 0));
         }
@@ -151,6 +163,7 @@ public class Account {
         e.remove("token");
         e.remove("nick");
         e.remove("admin");
+        e.remove("ops");
         e.remove("uid");
         e.remove("seq");
         e.remove("join_at");
@@ -417,8 +430,9 @@ public class Account {
         menu.setBackground(Ui.stroke(Ui.CARD_BG, 18, Ui.BORDER, 1, a));
 
         int idx = 0;
-        // 消息/我的评价/称号/我加的课/下载管理/[管理三项]/意见反馈/检查更新/关于/支持作者/退出登录
-        int total = on ? (isAdmin(a) ? 13 : 10) : 3;
+        // 消息/我的评价/称号/我加的课/下载管理/[管理项]/意见反馈/检查更新/关于/支持作者/退出登录
+        // 完整管理员多一个「成员管理」；运营管理员只多「数据看板 + 反馈箱」。
+        int total = on ? (isAdmin(a) ? 13 : (isOps(a) ? 12 : 10)) : 3;
         final TextView[] msgLabelRef = new TextView[1];
         final TextView[] fbLabelRef = new TextView[1];
 
@@ -456,19 +470,21 @@ public class Account {
                     host.push(new MainActivity.Page(DownloadPage.build(a, host), "下载管理", true));
                 }
             });
-            if (isAdmin(a)) {
+            if (isStaff(a)) {
                 menuItem(a, menu, R.drawable.ic_chart, "数据看板", idx++ < total - 1, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         host.push(new MainActivity.Page(Stats.build(a, host), "数据看板", true));
                     }
                 });
-                menuItem(a, menu, R.drawable.ic_group, "成员管理", idx++ < total - 1, new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        host.push(new MainActivity.Page(members(a, host), "成员管理", true));
-                    }
-                });
+                if (isAdmin(a)) {
+                    menuItem(a, menu, R.drawable.ic_group, "成员管理", idx++ < total - 1, new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            host.push(new MainActivity.Page(members(a, host), "成员管理", true));
+                        }
+                    });
+                }
                 final TextView fbLabel = menuItemT(a, menu, R.drawable.ic_mail, "反馈箱", idx++ < total - 1, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -834,6 +850,7 @@ public class Account {
                     boolean adm = Net.Json.bool(uu, "is_admin", false);
                     SharedPreferences.Editor e = sp(a).edit();
                     e.putBoolean("admin", adm);
+                    e.putBoolean("ops", Net.Json.bool(uu, "is_ops", false));
                     // 2.5.9：服务端头像版本号；本机有图但服务端没有（先设头像后登录）就补传一次
                     long ver = (long) Net.Json.num(uu, "avatar_ver", 0);
                     e.putLong("avatar_ver", ver);
@@ -1007,7 +1024,8 @@ public class Account {
                 {"清弦", "5元"},
                 {"片叶沾身", "5元"},
                 {"Isac", "5元"},
-                {"Toward dusk", "30元"}
+                {"Toward dusk", "30元"},
+                {"Chromium", "30元"}
         };
         int tipPer = 3;
         for (int row = 0; row < (tips.length + tipPer - 1) / tipPer; row++) {

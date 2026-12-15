@@ -52,6 +52,7 @@ Content-Type: application/json
 - [运营管理员、反馈来源、操作日志边界与称号系统](ops-admin.md)
 - [生活点评接口](life-review.md)
 - [2.10.0 本轮 iOS 同步清单（私信、清空消息、成员分页、界面调整）](ios-2.10-sync.md)
+- [2.11.0 本轮 iOS 同步说明（投票字段、改名保留运营管理员、Android 侧修复）](ios-2.11-sync.md)
 - [API 变更记录](CHANGELOG.md)
 - [新功能接入文档模板](TEMPLATE.md)
 

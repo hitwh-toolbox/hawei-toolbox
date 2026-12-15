@@ -3458,7 +3458,11 @@ async function updateProfile(req, env) {
   }
   return json({
     ok: true,
-    user: { id: u.id, seq: u.seq, nickname, is_admin: u.is_admin || 0, status: statusOf(u) },
+    user: {
+      id: u.id, seq: u.seq, nickname,
+      is_admin: u.is_admin || 0, is_ops: u.is_ops || 0,
+      status: statusOf(u),
+    },
   });
 }
 
@@ -5539,6 +5543,7 @@ const IDEA_OPTIONS_MAX = 100;
 async function listIdeas(req, env) {
   await ensureIdeaTables(env);
   const u = await requireActive(req, env);
+  const staff = isStaffUser(u);
   const list = await env.DB.prepare(
     `SELECT id, title, opt_a, opt_b, status, created_at, closed_at FROM ideas
      ORDER BY (status='closed') ASC, created_at DESC LIMIT 100`
@@ -5593,7 +5598,7 @@ async function listIdeas(req, env) {
         voted = 'v';
       }
     }
-    const show = !!u.is_admin || r.status === 'closed' || !!rawVote;
+    const show = staff || r.status === 'closed' || !!rawVote;
     return {
       id: r.id, title: r.title, a: r.opt_a, b: r.opt_b, status: r.status,
       created_at: r.created_at, closed_at: r.closed_at || null,
@@ -5606,7 +5611,13 @@ async function listIdeas(req, env) {
       total: show ? total : null
     };
   });
-  return json({ ok: true, is_admin: !!u.is_admin, ideas });
+  return json({
+    ok: true,
+    is_admin: !!u.is_admin,
+    is_ops: !!u.is_ops,
+    can_manage: staff,
+    ideas,
+  });
 }
 
 async function voteIdea(req, env, id) {

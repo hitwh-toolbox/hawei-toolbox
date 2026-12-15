@@ -92,7 +92,7 @@ public final class BadgeCenter {
                 boolean muteReply = sp.getBoolean("mute_reply", false);
                 boolean muteLike = sp.getBoolean("mute_like", false);
                 msgUnread = dm + ticket + (muteReply ? 0 : reply) + (muteLike ? 0 : like);
-                adminPending = Account.isAdmin(app)
+                adminPending = Account.isStaff(app)
                         ? (int) (Net.Json.num(m, "feedback", 0) + Net.Json.num(m, "reports", 0))
                         : 0;
                 notifyListeners();

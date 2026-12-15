@@ -268,9 +268,12 @@ public class Net {
                         final long len = c.getContentLength();   // -1 表示服务器没给
                         java.io.File dir = out.getParentFile();
                         if (dir != null && !dir.isDirectory()) dir.mkdirs();
-                        java.io.FileOutputStream fo = new java.io.FileOutputStream(out);
+                        java.io.BufferedOutputStream fo = new java.io.BufferedOutputStream(
+                                new java.io.FileOutputStream(out), 128 * 1024);
                         try {
-                            byte[] buf = new byte[8192];
+                            // 2.11.0：8KB 小缓冲在弱网 / 高延迟链路下读得太碎，下载速度上不去；
+                            // 改成 128KB 读 + 128KB 缓冲写盘（不改变 Cookie / 跳转 / 进度逻辑）。
+                            byte[] buf = new byte[128 * 1024];
                             int n;
                             long lastPush = 0;
                             while ((n = is.read(buf)) > 0) {

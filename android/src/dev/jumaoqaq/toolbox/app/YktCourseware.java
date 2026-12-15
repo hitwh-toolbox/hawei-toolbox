@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.pdf.PdfDocument;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
@@ -120,7 +121,7 @@ public class YktCourseware {
         exportBtn.setVisibility(View.GONE);
         bar.addView(exportBtn);
 
-        // 重建列表行。batch 开时每行带 CheckBox，点行整行切换
+        // 重建列表行。batch 开时右侧是独立的勾选区，点左侧始终打开课件
         final Runnable[] rebuild = new Runnable[1];
         rebuild[0] = new Runnable() {
             @Override
@@ -139,30 +140,43 @@ public class YktCourseware {
                         sub = d + " · " + sub;
                     }
                     if (done.contains(key)) sub += " · 已导出";
-                    LinearLayout row = Ui.rowItem(a, R.drawable.ic_book, l.title, sub, null,
+                    View right = null;
+                    if (batch[0]) {
+                        final LinearLayout selBox = Ui.row(a);
+                        selBox.setGravity(Gravity.CENTER);
+                        selBox.setMinimumWidth(Ui.dp(a, 52));
+                        selBox.setMinimumHeight(Ui.dp(a, 48));
+                        selBox.setClickable(true);
+                        selBox.setFocusable(false);
+                        selBox.setContentDescription("选择 " + l.title);
+                        CheckBox cb = new CheckBox(a);
+                        cb.setChecked(sel.contains(key));
+                        cb.setClickable(false);
+                        cb.setFocusable(false);
+                        selBox.addView(cb, new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT));
+                        selBox.setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (sel.contains(key)) sel.remove(key);
+                                else sel.add(key);
+                                exportBtn.setText(sel.isEmpty()
+                                        ? "导出" : "导出 (" + sel.size() + ")");
+                                rebuild[0].run();
+                            }
+                        });
+                        right = selBox;
+                    }
+                    LinearLayout row = Ui.rowItem(a, R.drawable.ic_book, l.title, sub, right,
                             new View.OnClickListener() {
                                 @Override
                                 public void onClick(View v) {
-                                    if (!batch[0]) {
-                                        host.push(new MainActivity.Page(
-                                                slidesPage(a, host, l.title, l.ids),
-                                                l.title, true));
-                                        return;
-                                    }
-                                    // 批量模式：点整行切换勾选
-                                    if (sel.contains(key)) sel.remove(key);
-                                    else sel.add(key);
-                                    exportBtn.setText(sel.isEmpty()
-                                            ? "导出" : "导出 (" + sel.size() + ")");
-                                    rebuild[0].run();
+                                    host.push(new MainActivity.Page(
+                                            slidesPage(a, host, l.title, l.ids),
+                                            l.title, true));
                                 }
                             });
-                    if (batch[0]) {
-                        CheckBox cb = new CheckBox(a);
-                        cb.setChecked(sel.contains(key));
-                        cb.setClickable(false); // 点击统一走行
-                        row.addView(cb);
-                    }
                     list.addView(row);
                     list.addView(Ui.space(a, 8));
                 }
@@ -210,7 +224,7 @@ public class YktCourseware {
                 exportBtn.setEnabled(true);
                 exportBtn.setText("导出");
                 bar.setVisibility(View.VISIBLE);
-                tip.setText("勾选要导出的课次（点整行），导出为 PDF。");
+                tip.setText("点右侧方框选择要导出的课次，点左侧打开课件；导出为 PDF。");
                 host.setTopRight("取消", new Runnable() {
                     @Override
                     public void run() {

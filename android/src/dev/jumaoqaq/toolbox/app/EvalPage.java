@@ -875,7 +875,7 @@ public class EvalPage {
                             final long tBy = (long) Net.Json.num(info, "created_by", 0);
                             final long myUid = Account.uid(a);
                             final boolean canManageSub =
-                                    Account.isAdmin(a) || (tBy > 0 && tBy == myUid);
+                                    Account.isStaff(a) || (tBy > 0 && tBy == myUid);
                             if (subjArr.isEmpty()) {
                                 String subj = Net.Json.str(info, "subject", "");
                                 meta.addView(chipOnDark(a, subj.length() > 0 ? subj : "未填科目"));
@@ -980,7 +980,7 @@ public class EvalPage {
 
                         if (course) {
                             long by = (long) Net.Json.num(info, "created_by", 0);
-                            if (Account.isAdmin(a) || (by > 0 && by == Account.uid(a))) {
+                            if (Account.isStaff(a) || (by > 0 && by == Account.uid(a))) {
                                 infoCard.addView(linkRow(a, "编辑这门课",
                                         new View.OnClickListener() {
                                             @Override
@@ -994,7 +994,7 @@ public class EvalPage {
                         } else {
                             // 2.4.5：老师信息也能改（管理员或该词条创建者）
                             long by = (long) Net.Json.num(info, "created_by", 0);
-                            boolean canEdit = Account.isAdmin(a) || (by > 0 && by == Account.uid(a));
+                            boolean canEdit = Account.isStaff(a) || (by > 0 && by == Account.uid(a));
                             if (canEdit) {
                                 infoCard.addView(linkRow(a, "编辑这位老师",
                                         new View.OnClickListener() {
@@ -1601,7 +1601,7 @@ public class EvalPage {
             act.addView(rp2);
         }
 
-        if (nick.equals(Account.nick(a)) || Account.isAdmin(a)) {
+        if (nick.equals(Account.nick(a)) || Account.isStaff(a)) {
             TextView del = link(a, "删除");
             del.setTextColor(0xFFC53030);
             del.setOnClickListener(new View.OnClickListener() {
@@ -2320,8 +2320,12 @@ public class EvalPage {
      * 由 onShow 保证 pop 回来时按钮文字跟当前处于哪个箱子一致。</p>
      */
     public static MainActivity.Page feedbackBoxPage(final Activity a, final MainActivity host) {
+        final boolean fullAdmin = Account.isAdmin(a);
+        final int expectedCalls = fullAdmin ? 2 : 1;
         final LinearLayout inner = Ui.column(a);
-        TextView tip = Ui.hint(a, "反馈、许愿、举报都在这里。反馈/许愿默认加 2 分、举报 1.5 分（每人每条只加一次），是否加分、加多少由管理员决定；反馈也可以发兑换券（每条只能发一次）。删掉的东西会先进回收站，随时能恢复。");
+        TextView tip = Ui.hint(a, fullAdmin
+                ? "反馈、许愿、举报都在这里。反馈/许愿默认加 2 分、举报 1.5 分（每人每条只加一次），是否加分、加多少由管理员决定；反馈也可以发兑换券（每条只能发一次）。删掉的东西会先进回收站，随时能恢复。"
+                : "反馈、许愿都在这里。运营管理员只能处理 iOS 来源的反馈（可回复或移到回收站）；举报、加分和发兑换券由完整管理员处理。删掉的反馈会先进回收站，随时能恢复。");
         tip.setPadding(0, 0, 0, Ui.dp(a, 10));
         inner.addView(tip);
 
@@ -2474,34 +2478,36 @@ public class EvalPage {
                         continue;
                     }
 
-                    if (scored) {
-                        TextView sb = Ui.tv(a, "已加过分", 12, Ui.TEXT_HINT, false);
-                        ops.addView(sb);
-                    } else if (uid > 0) {
-                        TextView bn = link(a, "加 " + ptsTxt(pts) + " 分");
-                        bn.setOnClickListener(new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                giveBonusClick(a, report ? "report" : "feedback", id, pts, who, reload[0]);
-                            }
-                        });
-                        ops.addView(bn);
-                    }
-                    if (!report && uid > 0) {
-                        if (ticketsGranted > 0) {
-                            TextView tb = Ui.tv(a, "已发券 " + ticketsGranted + " 张", 12, Ui.TEXT_HINT, false);
-                            tb.setPadding(0, 0, Ui.dp(a, 14), 0);
-                            ops.addView(tb);
-                        } else {
-                            TextView tb = link(a, "发兑换券");
-                            tb.setPadding(0, 0, Ui.dp(a, 14), 0);
-                            tb.setOnClickListener(new View.OnClickListener() {
+                    if (fullAdmin) {
+                        if (scored) {
+                            TextView sb = Ui.tv(a, "已加过分", 12, Ui.TEXT_HINT, false);
+                            ops.addView(sb);
+                        } else if (uid > 0) {
+                            TextView bn = link(a, "加 " + ptsTxt(pts) + " 分");
+                            bn.setOnClickListener(new View.OnClickListener() {
                                 @Override
                                 public void onClick(View v) {
-                                    giveTicketClick(a, id, who, reload[0]);
+                                    giveBonusClick(a, report ? "report" : "feedback", id, pts, who, reload[0]);
                                 }
                             });
-                            ops.addView(tb);
+                            ops.addView(bn);
+                        }
+                        if (!report && uid > 0) {
+                            if (ticketsGranted > 0) {
+                                TextView tb = Ui.tv(a, "已发券 " + ticketsGranted + " 张", 12, Ui.TEXT_HINT, false);
+                                tb.setPadding(0, 0, Ui.dp(a, 14), 0);
+                                ops.addView(tb);
+                            } else {
+                                TextView tb = link(a, "发兑换券");
+                                tb.setPadding(0, 0, Ui.dp(a, 14), 0);
+                                tb.setOnClickListener(new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        giveTicketClick(a, id, who, reload[0]);
+                                    }
+                                });
+                                ops.addView(tb);
+                            }
                         }
                     }
                     // 2.6.3：举报也能回复，两个方向共用同一套弹窗，只是地址和提示不同
@@ -2591,39 +2597,41 @@ public class EvalPage {
                             items.add(f);
                         }
                         doneCnt[0]++;
-                        if (doneCnt[0] >= 2) render[0].run();
+                        if (doneCnt[0] >= expectedCalls) render[0].run();
                     }
 
                     @Override
                     public void fail(String msg) {
                         if (errMsg[0] == null) errMsg[0] = msg;
                         doneCnt[0]++;
-                        if (doneCnt[0] >= 2) render[0].run();
+                        if (doneCnt[0] >= expectedCalls) render[0].run();
                     }
                 });
-                Net.call("GET", binMode[0] ? "/api/reports?bin=1" : "/api/reports", null,
-                        Account.token(a), new Net.Cb() {
-                    @Override
-                    public void ok(Object json) {
-                        List<Object> list = Net.Json.arr(Net.Json.obj(json), "reports");
-                        for (int i = 0; i < list.size(); i++) {
-                            Map<String, Object> r = Net.Json.obj(list.get(i));
-                            String st = Net.Json.str(r, "status", "");
-                            if (binMode[0] ? !st.equals("done") : st.equals("done")) continue;
-                            r.put("type", "report");
-                            items.add(r);
+                if (fullAdmin) {
+                    Net.call("GET", binMode[0] ? "/api/reports?bin=1" : "/api/reports", null,
+                            Account.token(a), new Net.Cb() {
+                        @Override
+                        public void ok(Object json) {
+                            List<Object> list = Net.Json.arr(Net.Json.obj(json), "reports");
+                            for (int i = 0; i < list.size(); i++) {
+                                Map<String, Object> r = Net.Json.obj(list.get(i));
+                                String st = Net.Json.str(r, "status", "");
+                                if (binMode[0] ? !st.equals("done") : st.equals("done")) continue;
+                                r.put("type", "report");
+                                items.add(r);
+                            }
+                            doneCnt[0]++;
+                            if (doneCnt[0] >= expectedCalls) render[0].run();
                         }
-                        doneCnt[0]++;
-                        if (doneCnt[0] >= 2) render[0].run();
-                    }
 
-                    @Override
-                    public void fail(String msg) {
-                        if (errMsg[0] == null) errMsg[0] = msg;
-                        doneCnt[0]++;
-                        if (doneCnt[0] >= 2) render[0].run();
-                    }
-                });
+                        @Override
+                        public void fail(String msg) {
+                            if (errMsg[0] == null) errMsg[0] = msg;
+                            doneCnt[0]++;
+                            if (doneCnt[0] >= expectedCalls) render[0].run();
+                        }
+                    });
+                }
             }
         };
 
