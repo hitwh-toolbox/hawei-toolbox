@@ -2,6 +2,8 @@
 
 后端是 Cloudflare Pages Functions 应用，使用 D1 作为数据库。
 
+客户端接口文档见 [`../docs/api/README.md`](../docs/api/README.md)。
+
 ## 文件说明
 
 | 路径 | 说明 |

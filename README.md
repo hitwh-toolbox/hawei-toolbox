@@ -4,7 +4,7 @@
 
 本仓库是 **2026-12-15 的源码快照**，用于公开查看、学习和审计，不是可直接部署的完整发行包。正式生产环境由项目所有者在私有仓库中维护。
 
-> iOS 客户端不在本仓库中。iOS 源码由独立开发者自行维护，仅通过 HTTP API 与本后端对接。
+> iOS 客户端不在本仓库中。iOS 源码由独立开发者自行维护，仅通过 HTTP API 与本后端对接；客户端对接资料从 [`docs/api/README.md`](docs/api/README.md) 开始。
 
 ## 仓库结构
 
@@ -20,6 +20,16 @@
 - [`backend/README.md`](backend/README.md)
 - [`web/README.md`](web/README.md)
 - [`android/README.md`](android/README.md)
+- [`docs/api/README.md`](docs/api/README.md)（iOS 客户端接口说明）
+
+## 客户端 API 文档
+
+- [`docs/api/README.md`](docs/api/README.md)：认证、角色字段、响应约定和安全边界；
+- [`docs/api/ops-admin.md`](docs/api/ops-admin.md)：运营管理员、反馈来源、操作日志边界、称号系统接入说明；
+- [`docs/api/life-review.md`](docs/api/life-review.md)：生活点评接口；
+- [`docs/api/CHANGELOG.md`](docs/api/CHANGELOG.md)：客户端 API 变更记录。
+
+测试账号不在此仓库中，由项目所有者私下提供。
 
 ## 不包含的内容
 
