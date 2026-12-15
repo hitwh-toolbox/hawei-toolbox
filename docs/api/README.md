@@ -50,6 +50,7 @@ Content-Type: application/json
 - [运营管理员、反馈来源、操作日志边界与称号系统](ops-admin.md)
 - [生活点评接口](life-review.md)
 - [API 变更记录](CHANGELOG.md)
+- [新功能接入文档模板](TEMPLATE.md)
 
 ## 安全边界
 
