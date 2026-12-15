@@ -23,6 +23,20 @@ import java.util.Map;
 /** 账号：与网页评价页共用同一个账号和 tr_token。 */
 public class Account {
 
+    private static java.lang.ref.WeakReference<Activity> myTitleActivity;
+    private static java.lang.ref.WeakReference<LinearLayout> myTitleBox;
+
+    static void bindMyTitleView(Activity a, LinearLayout box) {
+        myTitleActivity = new java.lang.ref.WeakReference<>(a);
+        myTitleBox = new java.lang.ref.WeakReference<>(box);
+    }
+
+    static void refreshMyTitleView() {
+        Activity a = myTitleActivity == null ? null : myTitleActivity.get();
+        LinearLayout box = myTitleBox == null ? null : myTitleBox.get();
+        if (a != null && box != null) applyMyTitle(a, box);
+    }
+
     private static final String PREF = "dw_app";
 
     /** 从「编辑资料」页去相册选头像时置位：选完要回到那一页，而不是掉回「我的」。 */
@@ -100,6 +114,13 @@ public class Account {
             }
         }
         SharedPreferences.Editor e = sp(c).edit();
+        if (oldUid != newUid) {
+            e.remove("title");
+            e.remove("title_icon");
+            e.remove("title_color_from");
+            e.remove("title_color_to");
+            e.remove("title_text_color");
+        }
         e.putString("token", token == null ? "" : token);
         if (user != null) {
             e.putString("nick", Net.Json.str(user, "nickname", ""));
@@ -134,6 +155,11 @@ public class Account {
         e.remove("seq");
         e.remove("join_at");
         e.remove("avatar_ver");
+        e.remove("title");
+        e.remove("title_icon");
+        e.remove("title_color_from");
+        e.remove("title_color_to");
+        e.remove("title_text_color");
         // 打开秒显缓存也带用户身份（贡献值、我的评价、老师/课程列表等），换账号必须一起清
         for (String key : sp.getAll().keySet()) {
             if (key != null && key.startsWith("cache_")) e.remove(key);
@@ -282,8 +308,17 @@ public class Account {
             prof.addView(avBox, new LinearLayout.LayoutParams(avSize, avSize));
 
             LinearLayout col = Ui.column(a);
+            LinearLayout nameRow = Ui.row(a);
+            nameRow.setGravity(Gravity.CENTER_VERTICAL);
             TextView n = Ui.tv(a, nick(a), 19, Ui.TEXT_MAIN, true);
-            col.addView(n);
+            nameRow.addView(n);
+            final LinearLayout titleBox = Ui.row(a);
+            titleBox.setGravity(Gravity.CENTER_VERTICAL);
+            titleBox.setPadding(Ui.dp(a, 8), 0, 0, 0);
+            nameRow.addView(titleBox);
+            applyMyTitle(a, titleBox);
+            bindMyTitleView(a, titleBox);
+            col.addView(nameRow);
             TextView sub = Ui.tv(a, "#" + seqText(a) + " · " + joinText(a), 12, Ui.TEXT_HINT, false);
             sub.setTypeface(android.graphics.Typeface.MONOSPACE);
             sub.setPadding(0, Ui.dp(a, 4), 0, 0);
@@ -323,7 +358,12 @@ public class Account {
             });
 
             loadContribution(a, v1, v3);
-            loadMe(a);   // 顺手刷新管理员标记
+            loadMe(a, new Runnable() {
+                @Override
+                public void run() {
+                    applyMyTitle(a, titleBox);
+                }
+            });   // 顺手刷新管理员标记和当前佩戴称号
             // 加入天数本地就能算，先摆上去顶一下（后端权威值回来会覆盖）
             long jt = joinAt(a);
             if (jt > 0) {
@@ -377,7 +417,7 @@ public class Account {
         menu.setBackground(Ui.stroke(Ui.CARD_BG, 18, Ui.BORDER, 1, a));
 
         int idx = 0;
-        // 消息/我的评价/我加的课/下载管理/[管理四项]/意见反馈/使用说明/关于/支持作者/退出登录
+        // 消息/我的评价/称号/我加的课/下载管理/[管理三项]/意见反馈/检查更新/关于/支持作者/退出登录
         int total = on ? (isAdmin(a) ? 13 : 10) : 3;
         final TextView[] msgLabelRef = new TextView[1];
         final TextView[] fbLabelRef = new TextView[1];
@@ -388,7 +428,7 @@ public class Account {
                     idx++ < total - 1, new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            host.push(new MainActivity.Page(MsgPage.build(a, host), "消息", true));
+                            host.push(MsgPage.buildPage(a, host));
                         }
                     });
             msgLabelRef[0] = msgLabel;
@@ -445,10 +485,14 @@ public class Account {
                     host.push(new MainActivity.Page(EvalPage.feedback(a), "意见反馈", true));
                 }
             });
-            menuItem(a, menu, R.drawable.ic_help, "使用说明与常见问题", idx++ < total - 1, new View.OnClickListener() {
+            menuItem(a, menu, R.drawable.ic_refresh, "检查更新", idx++ < total - 1, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    host.push(new MainActivity.Page(HelpPage.build(a, host), "使用说明与常见问题", true));
+                    Version.check(a, true, new Runnable() {
+                        @Override
+                        public void run() {
+                        }
+                    });
                 }
             });
             menuItem(a, menu, R.drawable.ic_info, "关于与致谢", idx++ < total - 1, new View.OnClickListener() {
@@ -476,10 +520,14 @@ public class Account {
                     Ui.toast(a, "登录后才能反馈");
                 }
             });
-            menuItem(a, menu, R.drawable.ic_help, "使用说明与常见问题", true, new View.OnClickListener() {
+            menuItem(a, menu, R.drawable.ic_refresh, "检查更新", true, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    host.push(new MainActivity.Page(HelpPage.build(a, host), "使用说明与常见问题", true));
+                    Version.check(a, true, new Runnable() {
+                        @Override
+                        public void run() {
+                        }
+                    });
                 }
             });
             menuItem(a, menu, R.drawable.ic_info, "关于与致谢", false, new View.OnClickListener() {
@@ -500,7 +548,7 @@ public class Account {
                         int n = BadgeCenter.msgUnread();
                         labelDot(a, ml, n > 0);
                         if (n > 0) {
-                            ml.setText("消息 · " + n + " 条新回复");
+                            ml.setText("消息 · " + n + " 条新消息");
                             ml.setTextColor(Ui.DANGER);
                         } else {
                             ml.setText("消息");
@@ -773,6 +821,10 @@ public class Account {
 
     /** 拉 /api/me 顺手刷新管理员标记（0/1，之前按 boolean 解析会一直是 false）。 */
     static void loadMe(final Activity a) {
+        loadMe(a, null);
+    }
+
+    static void loadMe(final Activity a, final Runnable after) {
         Net.call("GET", "/api/me", null, token(a), new Net.Cb() {
             @Override
             public void ok(Object body) {
@@ -780,11 +832,19 @@ public class Account {
                 Map<String, Object> uu = Net.Json.obj(m.get("user"));
                 if (uu != null) {
                     boolean adm = Net.Json.bool(uu, "is_admin", false);
-                    sp(a).edit().putBoolean("admin", adm).apply();
+                    SharedPreferences.Editor e = sp(a).edit();
+                    e.putBoolean("admin", adm);
                     // 2.5.9：服务端头像版本号；本机有图但服务端没有（先设头像后登录）就补传一次
                     long ver = (long) Net.Json.num(uu, "avatar_ver", 0);
-                    sp(a).edit().putLong("avatar_ver", ver).apply();
+                    e.putLong("avatar_ver", ver);
+                    e.putString("title", Net.Json.str(uu, "title", ""));
+                    e.putString("title_icon", Net.Json.str(uu, "title_icon", ""));
+                    e.putString("title_color_from", Net.Json.str(uu, "title_color_from", "#2B6CB0"));
+                    e.putString("title_color_to", Net.Json.str(uu, "title_color_to", "#1A4E86"));
+                    e.putString("title_text_color", Net.Json.str(uu, "title_text_color", "#FFFFFF"));
+                    e.apply();
                     if (ver == 0 && avatarFile(a).exists()) uploadAvatar(a, null);
+                    if (after != null) a.runOnUiThread(after);
                 }
             }
 
@@ -792,6 +852,21 @@ public class Account {
             public void fail(String msg) {
             }
         });
+    }
+
+    /** 「我的」姓名后的称号徽章；数据由 /api/me 缓存到本地。 */
+    private static void applyMyTitle(final Activity a, final LinearLayout box) {
+        if (box == null) return;
+        box.removeAllViews();
+        SharedPreferences p = sp(a);
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("title", p.getString("title", ""));
+        row.put("title_icon", p.getString("title_icon", ""));
+        row.put("title_color_from", p.getString("title_color_from", "#2B6CB0"));
+        row.put("title_color_to", p.getString("title_color_to", "#1A4E86"));
+        row.put("title_text_color", p.getString("title_text_color", "#FFFFFF"));
+        View chip = TitlePage.chip(a, row);
+        if (chip != null) box.addView(chip);
     }
 
     /** 我添加的课程。 */
@@ -854,28 +929,16 @@ public class Account {
         ver.addView(Ui.cardHead(a, "版本", ""));
         ver.addView(kv(a, "当前版本", Version.localVer(a)));
         ver.addView(kv(a, "网页版版本", Version.lastSeenVer(a)));
-        final TextView chk = Ui.buttonSoft(a, "检查更新");
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.topMargin = Ui.dp(a, 12);
-        chk.setLayoutParams(clp);
-        chk.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Ui.busy(chk, true, "正在检查…");
-                Version.check(a, true, new Runnable() {
-                    @Override
-                    public void run() {
-                        Ui.busy(chk, false, null);
-                    }
-                });
-            }
-        });
-        ver.addView(chk);
         inner.addView(ver);
 
         LinearLayout tools = Ui.column(a);
         tools.setBackground(Ui.stroke(Ui.CARD_BG, 18, Ui.BORDER, 1, a));
+        menuItem(a, tools, R.drawable.ic_help, "使用说明与常见问题", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                host.push(new MainActivity.Page(HelpPage.build(a, host), "使用说明与常见问题", true));
+            }
+        });
         menuItem(a, tools, R.drawable.ic_list, "更新日志", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1338,7 +1401,6 @@ public class Account {
         LinearLayout inner = Ui.column(a);
         final LinearLayout list = Ui.column(a);
 
-        // 搜索框（2.3.1 补：成员多了翻起来费劲）
         final EditText q = Ui.input(a, "", InputType.TYPE_CLASS_TEXT);
         q.setHint("搜索昵称或编号");
         q.setHintTextColor(Ui.TEXT_HINT);
@@ -1354,6 +1416,25 @@ public class Account {
         count.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 2));
         inner.addView(count);
 
+        final LinearLayout pager = Ui.row(a);
+        final TextView prev = Ui.buttonSoft(a, "上一页");
+        final TextView next = Ui.buttonSoft(a, "下一页");
+        final TextView last = Ui.buttonSoft(a, "末页");
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        plp.rightMargin = Ui.dp(a, 6);
+        pager.addView(prev, plp);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        nlp.rightMargin = Ui.dp(a, 6);
+        pager.addView(next, nlp);
+        pager.addView(last, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams pgp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pgp.topMargin = Ui.dp(a, 4);
+        inner.addView(pager, pgp);
+
         TextView loading = Ui.tv(a, "加载中...", 13, Ui.TEXT_HINT, false);
         loading.setGravity(Gravity.CENTER);
         loading.setPadding(0, Ui.dp(a, 30), 0, Ui.dp(a, 30));
@@ -1361,64 +1442,59 @@ public class Account {
         inner.addView(list);
 
         final List<Object> cache = new ArrayList<>();
+        final int[] pageNo = {1};
+        final int[] totalPages = {1};
+        final int[] totalUsers = {0};
         final Runnable[] render = new Runnable[1];
+        final Runnable[] loadUsers = new Runnable[1];
+
         render[0] = new Runnable() {
             @Override
             public void run() {
                 list.removeAllViews();
-                String kw = q.getText().toString().trim().toLowerCase(java.util.Locale.US);
-                int shown = 0;
                 for (int i = 0; i < cache.size(); i++) {
-                    Map<String, Object> u = Net.Json.obj(cache.get(i));
-                    String nm = Net.Json.str(u, "nickname", "（无昵称）");
-                    long seq = (long) Net.Json.num(u, "seq", 0);
-                    boolean hit = kw.length() == 0
-                            || nm.toLowerCase(java.util.Locale.US).contains(kw)
-                            || (seq > 0 && String.valueOf(seq).contains(kw));
-                    if (!hit) continue;
-                    shown++;
-                    list.addView(memberCard(a, host, u));
+                    list.addView(memberCard(a, host, Net.Json.obj(cache.get(i))));
                 }
+                String kw = q.getText().toString().trim();
                 if (cache.isEmpty()) {
-                    TextView empty = Ui.tv(a, "暂无成员", 13, Ui.TEXT_HINT, false);
+                    TextView empty = Ui.tv(a, kw.length() > 0 ? "没有匹配的成员" : "暂无成员",
+                            13, Ui.TEXT_HINT, false);
                     empty.setGravity(Gravity.CENTER);
                     empty.setPadding(0, Ui.dp(a, 30), 0, Ui.dp(a, 30));
                     list.addView(empty);
-                } else if (shown == 0) {
-                    TextView none = Ui.tv(a, "没有匹配的成员", 13, Ui.TEXT_HINT, false);
-                    none.setGravity(Gravity.CENTER);
-                    none.setPadding(0, Ui.dp(a, 30), 0, Ui.dp(a, 30));
-                    list.addView(none);
                 }
-                count.setText(kw.length() == 0
-                        ? "共 " + cache.size() + " 名成员"
-                        : "匹配 " + shown + " / 共 " + cache.size() + " 名成员");
+                count.setText("第 " + pageNo[0] + " / " + totalPages[0] + " 页 · 共 " +
+                        totalUsers[0] + " 名成员" + (kw.length() > 0 ? " · 搜索：" + kw : ""));
+                prev.setEnabled(pageNo[0] > 1);
+                prev.setAlpha(pageNo[0] > 1 ? 1f : 0.4f);
+                next.setEnabled(pageNo[0] < totalPages[0]);
+                next.setAlpha(pageNo[0] < totalPages[0] ? 1f : 0.4f);
+                last.setEnabled(pageNo[0] < totalPages[0]);
+                last.setAlpha(pageNo[0] < totalPages[0] ? 1f : 0.4f);
             }
         };
-        q.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int st, int c, int af) {
-            }
 
-            @Override
-            public void onTextChanged(CharSequence s, int st, int b, int c) {
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                render[0].run();
-            }
-        });
-
-        final Runnable[] loadUsers = new Runnable[1];
         loadUsers[0] = new Runnable() {
             @Override
             public void run() {
-                Net.call("GET", "/api/users", null, token(a), new Net.Cb() {
+                String kw = q.getText().toString().trim();
+                String enc;
+                try {
+                    enc = java.net.URLEncoder.encode(kw, "UTF-8");
+                } catch (Exception e) {
+                    enc = "";
+                }
+                Net.call("GET", "/api/users?page=" + pageNo[0] + "&q=" + enc, null, token(a), new Net.Cb() {
                     @Override
                     public void ok(Object json) {
+                        Map<String, Object> root = Net.Json.obj(json);
                         cache.clear();
-                        cache.addAll(Net.Json.arr(Net.Json.obj(json), "users"));
+                        cache.addAll(Net.Json.arr(root, "users"));
+                        pageNo[0] = (int) Net.Json.num(root, "page", 1);
+                        totalPages[0] = (int) Net.Json.num(root, "total_pages", 1);
+                        totalUsers[0] = (int) Net.Json.num(root, "total", cache.size());
+                        if (pageNo[0] < 1) pageNo[0] = 1;
+                        if (totalPages[0] < 1) totalPages[0] = 1;
                         render[0].run();
                     }
 
@@ -1436,6 +1512,50 @@ public class Account {
                 });
             }
         };
+
+        q.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int st, int c, int af) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int st, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                pageNo[0] = 1;
+                q.removeCallbacks(loadUsers[0]);
+                q.postDelayed(loadUsers[0], 280);
+            }
+        });
+        prev.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (pageNo[0] > 1) {
+                    pageNo[0]--;
+                    loadUsers[0].run();
+                }
+            }
+        });
+        next.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (pageNo[0] < totalPages[0]) {
+                    pageNo[0]++;
+                    loadUsers[0].run();
+                }
+            }
+        });
+        last.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (pageNo[0] < totalPages[0]) {
+                    pageNo[0] = totalPages[0];
+                    loadUsers[0].run();
+                }
+            }
+        });
         loadUsers[0].run();
 
         return Ui.scroll(a, inner);
@@ -1472,7 +1592,19 @@ public class Account {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         opslp.topMargin = Ui.dp(a, 10);
         ops.setLayoutParams(opslp);
+        TextView msg = Ui.buttonSoft(a, "发消息");
+        msg.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                host.push(new MainActivity.Page(MemberChat.build(a, uid, nm), "消息", true));
+            }
+        });
+        ops.addView(msg);
         TextView rp = Ui.buttonSoft(a, "重置密码");
+        LinearLayout.LayoutParams rplp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rplp.leftMargin = Ui.dp(a, 10);
+        rp.setLayoutParams(rplp);
         rp.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

@@ -43,6 +43,19 @@ button{font-family:inherit;font-size:13px;padding:7px 13px;border:none;border-ra
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#2d3748;color:#fff;padding:10px 18px;border-radius:22px;font-size:14px;opacity:0;transition:.3s;z-index:200}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .hide{display:none}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;font-size:12px;color:var(--muted)}
+.pager .pv{display:flex;gap:6px;flex-wrap:wrap}
+.chatmask{position:fixed;inset:0;background:rgba(0,0,0,.38);display:flex;align-items:center;justify-content:center;z-index:300;padding:14px}
+.chatbox{background:#fff;border-radius:14px;width:min(560px,100%);max-height:84vh;display:flex;flex-direction:column;padding:14px;box-shadow:0 12px 38px rgba(0,0,0,.2)}
+.chathead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.chatlist{overflow:auto;flex:1;border:1px solid var(--border);border-radius:9px;padding:10px;background:#f7fafc;min-height:180px;max-height:48vh}
+.chatmsg{margin:7px 0;display:flex;flex-direction:column}
+.chatmsg .meta{font-size:11px;color:var(--muted);margin-bottom:2px}
+.chatmsg .text{background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap;word-break:break-word;max-width:92%}
+.chatmsg.me{align-items:flex-end}
+.chatmsg.me .text{background:#ebf8ff;border-color:#bee3f8}
+.chatinput{width:100%;margin-top:8px;min-height:64px;resize:vertical}
+.chatacts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 .tag{font-size:11px;padding:2px 7px;border-radius:9px;background:#ebf8ff;color:#2b6cb0;margin-left:6px}
 .tag.bad{background:#fed7d7;color:#742a2a}
 .tchip{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600;margin-right:6px;white-space:nowrap}
@@ -93,13 +106,21 @@ button{font-family:inherit;font-size:13px;padding:7px 13px;border:none;border-ra
   </div>
 </main>
 <div id="toast"></div>
+<div id="chatMask" class="chatmask hide">
+  <div class="chatbox">
+    <div class="chathead"><b id="chatTitle">消息</b><button class="g" id="chatClose">关闭</button></div>
+    <div id="chatList" class="chatlist"></div>
+    <textarea id="chatInput" class="chatinput" placeholder="输入要发送给该用户的消息..." maxlength="1000"></textarea>
+    <div class="chatacts"><button class="b" id="chatSend">发送</button></div>
+  </div>
+</div>
 
 <script>
 var API = 'https://teacher-rating-api.pages.dev';
 /* ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ */
 
 var TKEY = 'tr_admin_token';
-var state = { tab: 'reviews', sub: { reviews: 'approved', teachers: 'approved' } };
+var state = { tab: 'reviews', sub: { reviews: 'approved', teachers: 'approved' }, userPage: 1, userPages: 1 };
 
 var STATUS_LABEL = { approved: '已发布', pending: '待审', rejected: '已下架' };
 var EMPTY_REVIEW = {
@@ -167,7 +188,7 @@ function loadStats() {
     $('stats').innerHTML =
       '<div>已发布评价<b>' + cnt(r[1] && r[1].reviews) + '</b></div>' +
       '<div>老师<b>' + cnt(r[2] && r[2].teachers) + '</b></div>' +
-      '<div>注册用户<b>' + cnt(r[3] && r[3].users) + '</b></div>' +
+      '<div>注册用户<b>' + (r[3] && r[3].total != null ? r[3].total : cnt(r[3] && r[3].users)) + '</b></div>' +
       '<div>未处理举报<b>' + (ov.open_reports || 0) + '</b></div>';
     // 待审数量挂在页签上，没有则不显示
     Array.prototype.forEach.call($('mainTabs').querySelectorAll('button'), function (b) {
@@ -260,12 +281,22 @@ function loadList() {
       bindTeacherActs();
     }).catch(showErr);
   } else if (state.tab === 'users') {
-    api('/api/admin/users').then(function (d) {
+    api('/api/admin/users?page=' + (state.userPage || 1)).then(function (d) {
       var us = d.users || [];
+      var page = d.page || state.userPage || 1;
+      var totalPages = d.total_pages || 1;
+      var total = d.total != null ? d.total : us.length;
+      state.userPage = page;
+      state.userPages = totalPages;
+      var pagerHtml = '<div class="pager"><span>第 ' + page + ' / ' + totalPages + ' 页 · 共 ' + total + ' 人</span>' +
+        '<span class="pv">' +
+        (page > 1 ? '<button class="g" data-upage="first">首页</button><button class="g" data-upage="prev">上一页</button>' : '') +
+        (page < totalPages ? '<button class="g" data-upage="next">下一页</button><button class="g" data-upage="last">末页</button>' : '') +
+        '</span></div>';
       var top = '<div style="font-size:12px;color:var(--muted);margin:-2px 0 10px;line-height:1.7">' +
         '这里可以新建只负责生活点评/投票/档案/评价删除/反馈的运营管理员账号。<br>' +
         '<button class="b" id="btnNewOps" style="margin-top:6px">新建运营管理员</button></div>';
-      list.innerHTML = top + (us.length ? us.map(function (u) {
+      list.innerHTML = top + pagerHtml + (us.length ? us.map(function (u) {
         var banned = u.status === 'banned';
         return '<div class="item"><div class="top"><span class="who">' + avHtml(u) + esc(u.nickname) +
           (u.seq ? ' #' + u.seq : '') +
@@ -278,8 +309,9 @@ function loadList() {
           (u.status === 'pending' ? '<button class="ok" data-uact="activate" data-id="' + u.id + '">通过审核</button>' : '') +
           (banned ? '<button class="g" data-uact="unban" data-id="' + u.id + '">解除限制</button>' :
             '<button class="no" data-uact="ban" data-id="' + u.id + '">限制账号</button>') +
+          '<button class="b" data-chat="' + u.id + '" data-name="' + esc(u.nickname) + '">发消息</button>' +
           '</div></div>';
-      }).join('') : '<div class="empty">还没有用户</div>');
+      }).join('') : '<div class="empty">还没有用户</div>') + (us.length ? pagerHtml : '');
       bindUserActs();
       if ($('btnNewOps')) $('btnNewOps').onclick = function () {
         var nickname = prompt('新运营管理员的昵称（2-16 个字，不要和已有管理员重名）', 'ios-admin');
@@ -550,7 +582,7 @@ function loadTitleAdmin() {
       '<div class="full"><label>理由（选填，最多 60 字）</label><input id="mReason" maxlength="60" placeholder="例如：活动奖励"></div>' +
       '<div class="acts"><button class="b" id="mGrant">发放兑换券</button></div></div></div>';
     var filterHtml = '<div class="tform" style="margin-bottom:6px">' +
-      '<div><label>流水来源</label><select id="tSource"><option value="">全部</option><option value="feedback">反馈奖励</option><option value="version">版本发放</option><option value="manual">手动发放</option><option value="redeem">兑换称号</option></select></div>' +
+      '<div><label>流水来源</label><select id="tSource"><option value="">全部</option><option value="register">新用户注册赠送</option><option value="feedback">反馈奖励</option><option value="version">版本发放</option><option value="manual">手动发放</option><option value="redeem">兑换称号</option></select></div>' +
       '<div><label>搜索</label><input id="tQ" maxlength="40" value="' + esc(adminTicketFilter.q) + '" placeholder="昵称 / 编号 / 理由"></div>' +
       '<div class="acts"><button class="g" id="tFilter">筛选</button></div></div>';
     var rows = titles.length ? titles.map(function (t) {
@@ -571,9 +603,10 @@ function loadTitleAdmin() {
     var ledgerRows = ledger.length ? ledger.map(function (x) {
       var who = x.nickname ? esc(x.nickname) + (x.seq ? ' #' + x.seq : '') : '用户 #' + x.user_id;
       var sign = x.delta > 0 ? '+' : '';
-      var src = x.source === 'feedback' ? '反馈奖励'
+      var src = x.source === 'register' ? '新用户注册赠送'
+        : (x.source === 'feedback' ? '反馈奖励'
         : (x.source === 'version' ? ('版本发放 ' + (x.source_ref || ''))
-          : (x.source === 'manual' ? '手动发放' : (x.source === 'redeem' ? '兑换称号' : x.source)));
+          : (x.source === 'manual' ? '手动发放' : (x.source === 'redeem' ? '兑换称号' : x.source))));
       return '<div class="lrow"><span>' + fmt(x.created_at) + ' · ' + who + ' · ' + esc(x.reason || src) + '</span>' +
         '<span style="color:' + (x.delta > 0 ? '#2f855a' : '#c53030') + '">' + sign + x.delta + '</span></div>';
     }).join('') : '<div class="empty" style="padding:12px 0">还没有兑换券记录</div>';
@@ -784,7 +817,72 @@ function bindUserActs() {
       }).catch(function (e) { toast(e.message); });
     };
   });
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-chat]'), function (b) {
+    b.onclick = function () {
+      openChat(Number(b.getAttribute('data-chat')), b.getAttribute('data-name') || '用户');
+    };
+  });
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-upage]'), function (b) {
+    b.onclick = function () {
+      var act = b.getAttribute('data-upage');
+      var up = state.userPage || 1;
+      var pages = state.userPages || 1;
+      state.userPage = act === 'first' ? 1
+        : act === 'last' ? pages
+        : act === 'prev' ? Math.max(1, up - 1) : Math.min(pages, up + 1);
+      loadList();
+    };
+  });
 }
+
+var chatState = { uid: 0, name: '' };
+function openChat(uid, name) {
+  chatState.uid = uid;
+  chatState.name = name || '用户';
+  $('chatTitle').textContent = '与 ' + chatState.name + ' 的消息';
+  $('chatInput').value = '';
+  $('chatMask').classList.remove('hide');
+  loadChat();
+}
+function closeChat() {
+  $('chatMask').classList.add('hide');
+  chatState.uid = 0;
+}
+function renderChat(d) {
+  var ms = d.messages || [];
+  if (!ms.length) {
+    $('chatList').innerHTML = '<div class="empty">还没有消息，发一条开始</div>';
+    return;
+  }
+  $('chatList').innerHTML = ms.map(function (m) {
+    var admin = Number(m.from_admin) === 1;
+    return '<div class="chatmsg' + (admin ? ' me' : '') + '">' +
+      '<div class="meta">' + (admin ? '管理员' : esc(chatState.name)) + ' · ' + fmt(m.created_at) + '</div>' +
+      '<div class="text">' + esc(m.body || '') + '</div></div>';
+  }).join('');
+  $('chatList').scrollTop = $('chatList').scrollHeight;
+}
+function loadChat() {
+  if (!chatState.uid) return;
+  api('/api/admin/users/' + chatState.uid + '/messages').then(renderChat).catch(function (e) {
+    $('chatList').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  });
+}
+function sendChat() {
+  var text = $('chatInput').value.trim();
+  if (!text) { toast('先输入消息'); return; }
+  var btn = $('chatSend');
+  btn.disabled = true;
+  api('/api/admin/users/' + chatState.uid + '/messages', { method: 'POST', body: { body: text } })
+    .then(function () {
+      $('chatInput').value = '';
+      loadChat();
+    }).catch(function (e) { toast(e.message); })
+    .then(function () { btn.disabled = false; });
+}
+$('chatClose').onclick = closeChat;
+$('chatSend').onclick = sendChat;
+$('chatMask').onclick = function (e) { if (e.target === $('chatMask')) closeChat(); };
 
 function enter() {
   var t = $('tokenInput').value.trim();
@@ -806,6 +904,7 @@ Array.prototype.forEach.call($('mainTabs').querySelectorAll('button'), function 
     Array.prototype.forEach.call($('mainTabs').querySelectorAll('button'), function (x) { x.classList.remove('on'); });
     b.classList.add('on');
     state.tab = b.getAttribute('data-tab');
+    if (state.tab === 'users') state.userPage = 1;
     loadList();
   };
 });

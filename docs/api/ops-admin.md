@@ -1,4 +1,4 @@
-﻿# iOS 客户端接入说明：运营管理员、反馈来源、操作日志与称号系统
+# iOS 客户端接入说明：运营管理员、反馈来源、操作日志与称号系统
 
 > 接口已上线。iOS 工程不在本仓库，下面按功能列出修改点，不能给出具体文件名；按现有工程里的登录模型、管理员页面和接口封装对照修改即可。测试账号、后台管理口令和部署资料不在此仓库。
 >
@@ -207,7 +207,7 @@ POST /api/admin/life/report       {"id":1,"action":"resolve|reopen"}
 | 我的称号页 | 顶部「我的兑换券 N 张」+ 称号目录（筛选：全部 / 未拥有 / 已拥有；每行 3 个；未拥有置灰；点称号弹底部操作栏：解锁 / 佩戴 / 卸下） |
 | 评价与回复 | `GET /api/teachers/{id}` 和 `GET /api/courses/{id}` 返回的 `reviews[]`、`replies[]` 每条已带 5 个称号字段；在昵称前渲染已佩戴称号徽章（见 §6.4） |
 | 贡献榜 | `GET /api/contribution/rank?board=total\|month` 的 `list[]` 每行也带同样 5 个字段；iOS 有榜单页就直接挂上（没有的话可后补，但「我的称号」页必须先做） |
-| 消息中心 | `GET /api/notifications` 新增 `src="tk"`（兑换券到账）；点按跳到「我的称号」；红点用 `GET /api/badge?since=<上次已读毫秒>` 的 `notif.ticket` |
+| 消息中心 | `GET /api/notifications` 新增 `src="tk"`（兑换券到账）；点按跳到「我的称号」；红点用 `GET /api/badge?since=<上次已读毫秒>` 的 `notif.ticket`。2.10.0 起还新增 `src="dm"` 管理员私信，见 [2.10.0 同步清单](ios-2.10-sync.md) |
 | 生活点评 | 后端目前在生活点评行里**没有**挂称号字段，iOS 暂不显示（要显示的话需先加后端字段） |
 
 **注意同名字段**：`/api/titles` 的 `titles[]` 是称号目录项（名称在 `name`）；评价 / 回复 / 榜单行里的 `title` 是「当前佩戴称号的显示名」（空串 = 没戴称号）。
@@ -315,7 +315,7 @@ GET  /api/badge?since=<毫秒>                 红点计数（notif.ticket）
   "amount": 2, "ticket_source": "feedback", "ticket_ref": "34" }
 ```
 
-  `body` 是发券理由，`amount` 是张数，`ticket_source` 为 `feedback`（反馈奖励）/ `version`（版本发放）/ `manual`（管理员手动发放）。展示「发给你 N 张兑换券」，点按跳到「我的称号」页。已有的 `t/c/lt/lc/fr/rr` 解析不要改坏。
+`body` 是发券理由，`amount` 是张数，`ticket_source` 为 `register`（新用户注册赠送）/ `feedback`（反馈奖励）/ `version`（版本发放）/ `manual`（管理员手动发放）。展示「发给你 N 张兑换券」，点按跳到「我的称号」页。已有的 `t/c/lt/lc/fr/rr` 解析不要改坏。
 - `GET /api/badge?since=<毫秒>` 现在额外返回：
 
 ```json
@@ -328,7 +328,7 @@ GET  /api/badge?since=<毫秒>                 红点计数（notif.ticket）
 ### 6.3 我的称号页交互（与网页 / 安卓 2.9.1 起一致）
 
 - 进入先 `GET /api/titles`；未登录先去登录（复用现有登录页与 token 存储）
-- 顶部卡片：「🎫 我的兑换券 N 张」+ 说明「可通过反馈建议或管理员发放获得；1 张兑换券解锁 1 个称号」
+- 顶部卡片：「🎫 我的兑换券 N 张」+ 说明「新用户注册送 5 张；还可通过反馈建议或管理员发放获得。1 张兑换券解锁 1 个称号」
 - 筛选：**全部 / 未拥有 / 已拥有**；三列网格
   - 已拥有：正常渐变 + `icon` + 名称，状态字：佩戴中 / 已拥有 / 已停用
   - 未拥有：灰色 chip（灰渐变，如 `#A0AEC0 → #718096`、字 `#F7FAFC`），状态字：未解锁

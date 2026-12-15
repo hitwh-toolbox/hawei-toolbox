@@ -115,7 +115,7 @@ public class TitlePage {
         TextView num = Ui.tv(a, tickets + " 张", 26, Ui.BRAND, true);
         num.setPadding(0, Ui.dp(a, 2), 0, Ui.dp(a, 4));
         balance.addView(num);
-        balance.addView(Ui.hint(a, "管理员可以通过反馈建议等方式发放兑换券；1 张兑换券可解锁 1 个称号。"));
+        balance.addView(Ui.hint(a, "新用户注册送 5 张；还可通过反馈建议或管理员发放获得兑换券。1 张兑换券可解锁 1 个称号。"));
         box.addView(balance);
 
         if (list.isEmpty()) {

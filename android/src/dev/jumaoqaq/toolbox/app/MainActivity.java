@@ -1598,6 +1598,21 @@ public class MainActivity extends Activity {
     }
 
     private Page minePage() {
-        return new Page(Account.mine(this, this), "我的", false, false);
+        Page p = new Page(Account.mine(this, this), "我的", false, false);
+        p.onShow = new Runnable() {
+            @Override
+            public void run() {
+                Account.refreshMyTitleView();
+                if (Account.loggedIn(MainActivity.this)) {
+                    Account.loadMe(MainActivity.this, new Runnable() {
+                        @Override
+                        public void run() {
+                            Account.refreshMyTitleView();
+                        }
+                    });
+                }
+            }
+        };
+        return p;
     }
 }

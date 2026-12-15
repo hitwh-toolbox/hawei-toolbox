@@ -325,3 +325,17 @@ CREATE TABLE IF NOT EXISTS life_reports (
 );
 CREATE INDEX IF NOT EXISTS idx_life_reports_status ON life_reports(status);
 CREATE INDEX IF NOT EXISTS idx_life_reports_target ON life_reports(target_type, target_id);
+
+CREATE TABLE IF NOT EXISTS user_messages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL,
+  from_admin  INTEGER NOT NULL DEFAULT 0,
+  body        TEXT    NOT NULL,
+  admin_id    INTEGER,
+  created_at  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_notification_state (
+  user_id    INTEGER PRIMARY KEY,
+  cleared_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_user_messages_user ON user_messages(user_id, id);

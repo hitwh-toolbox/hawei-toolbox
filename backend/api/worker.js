@@ -157,6 +157,9 @@ async function route(req, env) {
   if (hit && m === 'DELETE') return removeReply(req, env, Number(hit[1]));
 
   if (p === '/api/notifications' && m === 'GET') return listNotifications(req, env);
+  if (p === '/api/notifications' && m === 'DELETE') return clearNotifications(req, env);
+  if (p === '/api/messages' && m === 'GET') return listUserMessages(req, env);
+  if (p === '/api/messages' && m === 'POST') return replyUserMessage(req, env);
   if (p === '/api/badge' && m === 'GET') return badgeCounts(req, env);
 
   // 首页两卡数字（2.4.5）：只跑两条 COUNT，不再拉全量列表 + 聚合子查询
@@ -210,6 +213,8 @@ async function route(req, env) {
   if (p === '/api/data' && m === 'PUT') return dataPush(req, env);
 
   if (p === '/api/users' && m === 'GET') return listMembers(req, env);
+  hit = p.match(/^\/api\/users\/(\d+)\/messages$/);
+  if (hit && (m === 'GET' || m === 'POST')) return sessionAdminMessage(req, env, Number(hit[1]), m);
   hit = p.match(/^\/api\/users\/(\d+)\/password$/);
   if (hit && m === 'POST') return resetPassword(req, env, Number(hit[1]));
   hit = p.match(/^\/api\/users\/(\d+)$/);
@@ -323,6 +328,22 @@ async function register(req, env) {
     throw e;
   }
 
+  await ensureTitleTables(env);
+  await env.DB.prepare(
+    'INSERT OR IGNORE INTO ticket_ledger ' +
+      '(user_id,delta,reason,source,source_ref,operator_id,op_key,created_at) ' +
+      'VALUES (?,?,?,?,?,?,?,?)'
+  ).bind(
+    userId,
+    5,
+    '新用户注册赠送',
+    'register',
+    String(userId),
+    null,
+    'register:' + userId,
+    Date.now()
+  ).run();
+
   const token = await newSession(env, userId);
   await audit(env, 'user:' + userId, 'register', 'users', String(userId));
   return json({ ok: true, token, user: { id: userId, seq, nickname, is_admin: 0, is_ops: 0, status: 'active' } });
@@ -385,17 +406,20 @@ async function me(req, env) {
         'FROM course_reviews r JOIN courses c ON c.id=r.course_id WHERE r.user_id=? ORDER BY r.updated_at DESC'
     ).bind(u.id).all(),
   ]);
+  const user = {
+    id: u.id,
+    seq: u.seq,
+    nickname: u.nickname,
+    is_admin: u.is_admin || 0,
+    is_ops: u.is_ops || 0,
+    status: statusOf(u),
+    avatar_ver: (av && av.ver) || 0,
+  };
+  // 当前佩戴称号：让「我的」姓名后面可以直接显示，不必再单独拉 /api/titles。
+  await attachTitles(env, [user], 'id');
   return json({
     ok: true,
-    user: {
-      id: u.id,
-      seq: u.seq,
-      nickname: u.nickname,
-      is_admin: u.is_admin || 0,
-      is_ops: u.is_ops || 0,
-      status: statusOf(u),
-      avatar_ver: (av && av.ver) || 0,
-    },
+    user,
     reviews: mine.results || [],
     course_reviews: mineCourses.results || [],
   });
@@ -584,6 +608,47 @@ async function ensureTitleTables(env) {
     env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_ticket_op ON ticket_ledger(op_key)'),
   ]);
   titleReady = true;
+}
+
+// 管理员↔用户私信：每个用户一条会话；另外单独存「消息清空时间」，
+// 清空只隐藏旧消息，不删除真实回复/点赞/反馈记录。
+let userMessageReady = false;
+async function ensureUserMessageTables(env) {
+  if (userMessageReady) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS user_messages (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         user_id INTEGER NOT NULL,
+         from_admin INTEGER NOT NULL DEFAULT 0,
+         body TEXT NOT NULL,
+         admin_id INTEGER,
+         created_at INTEGER NOT NULL
+       )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS user_notification_state (
+         user_id INTEGER PRIMARY KEY,
+         cleared_at INTEGER NOT NULL DEFAULT 0
+       )`
+    ),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_user_messages_user ON user_messages(user_id, id)'),
+  ]);
+  userMessageReady = true;
+}
+
+async function notificationClearedAt(env, uid) {
+  const row = await env.DB.prepare(
+    'SELECT cleared_at FROM user_notification_state WHERE user_id=?'
+  ).bind(uid).first();
+  return Number((row && row.cleared_at) || 0);
+}
+
+function cleanUserMessage(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) throw new HttpError(400, 'bad_message', '消息内容不能为空');
+  if (s.length > 1000) throw new HttpError(400, 'too_long', '消息最多 1000 个字');
+  return s;
 }
 
 const TITLE_NAME_MAX = 8;
@@ -2094,6 +2159,9 @@ async function badgeCounts(req, env) {
   await ensureFeedbackReplyTable(env);
   await ensureReportReplyTable(env);
   await ensureTitleTables(env);
+  await ensureUserMessageTables(env);
+  const clearedAt = await notificationClearedAt(env, u.id);
+  const effectiveSince = Math.max(since, clearedAt);
   const replyQ =
     'SELECT COUNT(*) AS n FROM (' +
       "SELECT 1 FROM replies r JOIN reviews rv ON rv.id=r.review_id " +
@@ -2124,24 +2192,28 @@ async function badgeCounts(req, env) {
       "WHERE rv.user_id=? AND l.user_id<>? AND rv.status='approved' " +
       'AND COALESCE(f.first_at,l.created_at)>?' +
     ')';
-  const [reply, like, ticket] = await Promise.all([
+  const [reply, like, ticket, dm] = await Promise.all([
     env.DB.prepare(replyQ).bind(
-      u.id, u.id, since, u.id, u.id, since,
-      u.id, u.id, since, u.id, u.id, since
+      u.id, u.id, effectiveSince, u.id, u.id, effectiveSince,
+      u.id, u.id, effectiveSince, u.id, u.id, effectiveSince
     ).first(),
     env.DB.prepare(likeQ).bind(
-      u.id, u.id, since, u.id, u.id, since
+      u.id, u.id, effectiveSince, u.id, u.id, effectiveSince
     ).first(),
     env.DB.prepare(
       'SELECT COUNT(*) AS n FROM ticket_ledger WHERE user_id=? AND delta>0 AND created_at>?'
-    ).bind(u.id, since).first(),
+    ).bind(u.id, effectiveSince).first(),
+    env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM user_messages WHERE user_id=? AND from_admin=1 AND created_at>?'
+    ).bind(u.id, effectiveSince).first(),
   ]);
   const nReply = Number((reply && reply.n) || 0);
   const nLike = Number((like && like.n) || 0);
   const nTicket = Number((ticket && ticket.n) || 0);
+  const nDm = Number((dm && dm.n) || 0);
   return json({
     ok: true, feedback, reports,
-    notif: { reply: nReply, like: nLike, ticket: nTicket, total: nReply + nLike + nTicket },
+    notif: { reply: nReply, like: nLike, ticket: nTicket, dm: nDm, total: nReply + nLike + nTicket + nDm },
   });
 }
 
@@ -2168,6 +2240,8 @@ async function listNotifications(req, env) {
   await ensureFeedbackReplyTable(env);
   await ensureReportReplyTable(env);
   await ensureTitleTables(env);
+  await ensureUserMessageTables(env);
+  const clearedAt = await notificationClearedAt(env, u.id);
   // D1 的 SQLite 把复合 SELECT 的段数卡在 5 段：第 6 段直接报
   // 「too many terms in compound SELECT」，整个接口 500（2.6.5 线上消息页就是这个原因）。
   // 所以拆成两条查询——评价相关 4 段 + 反馈/举报 2 段，再在 JS 里合并、按时间倒序取 100 条。
@@ -2240,7 +2314,28 @@ async function listNotifications(req, env) {
     ticket_source: x.source || '',
     ticket_ref: x.source_ref || '',
   }));
-  const merged = (rsA.results || []).concat(rsB.results || [], ticketItems)
+  // 管理员 ↔ 用户私信：双方消息都进消息中心；用户自己的回复不显示为“未读”。
+  const rsM = await env.DB.prepare(
+    'SELECT id, from_admin, body, created_at FROM user_messages ' +
+      'WHERE user_id=? ORDER BY id DESC LIMIT 100'
+  ).bind(u.id).all();
+  const dmItems = (rsM.results || []).map((x) => ({
+    src: 'dm',
+    id: x.id,
+    body: x.body,
+    created_at: x.created_at,
+    review_id: null,
+    review_body: '',
+    nickname: '哈威工具箱',
+    seq: 0,
+    tname: null,
+    cname: null,
+    teacher_id: null,
+    course_id: null,
+    from_admin: Number(x.from_admin) || 0,
+  }));
+  const merged = (rsA.results || []).concat(rsB.results || [], ticketItems, dmItems)
+    .filter((x) => (x.created_at || 0) > clearedAt)
     .sort((x, y) => (y.created_at || 0) - (x.created_at || 0))
     .slice(0, 100);
   const items = merged.map((x) => ({
@@ -2266,6 +2361,7 @@ async function listNotifications(req, env) {
     amount: x.src === 'tk' ? (x.amount || 0) : 0,
     ticket_source: x.src === 'tk' ? (x.ticket_source || '') : '',
     ticket_ref: x.src === 'tk' ? (x.ticket_ref || '') : '',
+    from_admin: x.src === 'dm' ? (x.from_admin ? 1 : 0) : 0,
   }));
   // 2.5.8：管理员把反馈整理掉了（status='deleted'）之后，消息照旧留着，但不该再显示
   // 「继续回复」——那条线程管理员已经不看了，回了也没人看。
@@ -2279,6 +2375,94 @@ async function listNotifications(req, env) {
     for (const x of items) if (x.src === 'fr') x.fb_closed = closed[x.feedback_id] ? 1 : 0;
   }
   return json({ ok: true, items });
+}
+
+// 一键清空消息：只记录每个用户自己的清空时间，不删除回复、点赞、反馈、私信原文。
+async function clearNotifications(req, env) {
+  const u = await requireActive(req, env);
+  await ensureUserMessageTables(env);
+  const now = Date.now();
+  await env.DB.prepare(
+    'INSERT INTO user_notification_state (user_id,cleared_at) VALUES (?,?) ' +
+      'ON CONFLICT(user_id) DO UPDATE SET cleared_at=excluded.cleared_at'
+  ).bind(u.id, now).run();
+  return json({ ok: true, cleared_at: now });
+}
+
+// 用户查看管理员私信会话（只返回清空时间之后的消息）。
+async function listUserMessages(req, env) {
+  const u = await requireActive(req, env);
+  await ensureUserMessageTables(env);
+  const clearedAt = await notificationClearedAt(env, u.id);
+  const rs = await env.DB.prepare(
+    'SELECT id, from_admin, body, created_at FROM user_messages ' +
+      'WHERE user_id=? AND created_at>? ORDER BY id ASC LIMIT 500'
+  ).bind(u.id, clearedAt).all();
+  const admin = await env.DB.prepare(
+    'SELECT 1 FROM user_messages WHERE user_id=? AND from_admin=1 LIMIT 1'
+  ).bind(u.id).first();
+  return json({ ok: true, messages: rs.results || [], can_reply: !!admin });
+}
+
+// 用户回复管理员：必须先有管理员发起的消息，不能用户先开一个会话。
+async function replyUserMessage(req, env) {
+  const u = await requireActive(req, env);
+  const b = await body(req);
+  const text = cleanUserMessage(b.body);
+  await ensureUserMessageTables(env);
+  const admin = await env.DB.prepare(
+    'SELECT 1 FROM user_messages WHERE user_id=? AND from_admin=1 LIMIT 1'
+  ).bind(u.id).first();
+  if (!admin) throw new HttpError(403, 'not_started', '管理员还没有给你发过消息，暂时不能回复');
+  await limit(env, 'usermsg:' + u.id, 30, 86400);
+  const now = Date.now();
+  const r = await env.DB.prepare(
+    'INSERT INTO user_messages (user_id,from_admin,body,admin_id,created_at) VALUES (?,0,?,NULL,?)'
+  ).bind(u.id, text, now).run();
+  return json({
+    ok: true,
+    message: { id: r.meta.last_row_id, from_admin: 0, body: text, created_at: now },
+  });
+}
+
+async function adminMessageThread(env, uid) {
+  const target = await env.DB.prepare(
+    'SELECT id, nickname, seq, status, is_admin, is_ops FROM users WHERE id=?'
+  ).bind(uid).first();
+  if (!target) throw new HttpError(404, 'not_found', '这个用户不存在');
+  await ensureUserMessageTables(env);
+  const rs = await env.DB.prepare(
+    'SELECT id, from_admin, body, created_at, admin_id FROM user_messages ' +
+      'WHERE user_id=? ORDER BY id ASC LIMIT 500'
+  ).bind(uid).all();
+  return json({ ok: true, user: target, messages: rs.results || [] });
+}
+
+async function adminSendMessage(req, env, uid, actorUser) {
+  if (actorUser && !actorUser.is_admin) throw new HttpError(403, 'forbidden', '只有管理员能发消息');
+  const target = await env.DB.prepare('SELECT id, nickname FROM users WHERE id=?').bind(uid).first();
+  if (!target) throw new HttpError(404, 'not_found', '这个用户不存在');
+  const b = await body(req);
+  const text = cleanUserMessage(b.body);
+  await ensureUserMessageTables(env);
+  const now = Date.now();
+  const r = await env.DB.prepare(
+    'INSERT INTO user_messages (user_id,from_admin,body,admin_id,created_at) VALUES (?,1,?,?,?)'
+  ).bind(uid, text, actorUser ? actorUser.id : null, now).run();
+  await auditStaff(env, req, actorUser, 'send_user_message', 'users', uid, '发送管理员消息', {
+    after: { message_id: r.meta.last_row_id },
+  });
+  return json({
+    ok: true,
+    message: { id: r.meta.last_row_id, from_admin: 1, body: text, created_at: now },
+  });
+}
+
+async function sessionAdminMessage(req, env, uid, method) {
+  const u = await currentUser(req, env);
+  if (!u || !isAdminUser(u)) throw new HttpError(403, 'forbidden', '只有管理员能管理成员消息');
+  if (method === 'GET') return adminMessageThread(env, uid);
+  return adminSendMessage(req, env, uid, u);
 }
 
 // 点赞表懒建：表在 D1 里不存在时首次用到自动补，之后每个隔离实例只跑一次。
@@ -3390,12 +3574,29 @@ async function listMembers(req, env) {
   const u = await currentUser(req, env);
   if (!u || !u.is_admin) throw new HttpError(403, 'forbidden', '只有管理员能看成员列表');
   await ensureAvatarTable(env);
+  const url = new URL(req.url);
+  const page = Math.max(1, Math.floor(Number(url.searchParams.get('page')) || 1));
+  const perPage = 20;
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 40);
+  const where = q ? ' WHERE (nickname LIKE ? OR CAST(seq AS TEXT) LIKE ?)' : '';
+  const args = q ? ['%' + q + '%', '%' + q + '%'] : [];
+  const totalRow = await env.DB.prepare('SELECT COUNT(*) AS n FROM users' + where).bind(...args).first();
+  const total = Number((totalRow && totalRow.n) || 0);
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
   const rs = await env.DB.prepare(
     'SELECT id, seq, nickname, status, is_admin, ban_until, created_at, ' +
       '(SELECT ver FROM avatars av WHERE av.user_id=users.id) AS avatar_ver ' +
-      'FROM users ORDER BY seq ASC, id ASC LIMIT 1000'
-  ).all();
-  return json({ ok: true, users: rs.results || [] });
+      'FROM users' + where + ' ORDER BY seq ASC, id ASC LIMIT ? OFFSET ?'
+  ).bind(...args, perPage, (page - 1) * perPage).all();
+  return json({
+    ok: true,
+    users: rs.results || [],
+    page,
+    per_page: perPage,
+    total,
+    total_pages: totalPages,
+    has_more: page < totalPages,
+  });
 }
 
 async function deleteMember(req, env, id) {
@@ -3442,6 +3643,9 @@ async function deleteMember(req, env, id) {
   await env.DB.prepare('DELETE FROM user_titles WHERE title_id IN (SELECT id FROM titles WHERE owner_id=?)').bind(id).run();
   await env.DB.prepare('DELETE FROM user_equipped_title WHERE title_id IN (SELECT id FROM titles WHERE owner_id=?)').bind(id).run();
   await env.DB.prepare('DELETE FROM titles WHERE owner_id=?').bind(id).run();
+  await ensureUserMessageTables(env);
+  await env.DB.prepare('DELETE FROM user_messages WHERE user_id=?').bind(id).run();
+  await env.DB.prepare('DELETE FROM user_notification_state WHERE user_id=?').bind(id).run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(id).run();
   await env.DB.prepare('DELETE FROM users WHERE id=?').bind(id).run();
   await audit(env, 'admin:' + u.id, 'delete_user', 'users', String(id) + ':' + target.nickname);
@@ -4947,7 +5151,7 @@ async function adminListOperations(req, env) {
   return json({ ok: true, operations: hasMore ? rows.slice(0, limit) : rows, has_more: hasMore });
 }
 
-const BACKUP_TABLES = ['users', 'teachers', 'teacher_subjects', 'reviews', 'replies', 'reports', 'feedback', 'courses', 'course_reviews', 'course_replies', 'audit_log', 'sessions', 'rate_limits', 'email_codes', 'usage_days', 'titles', 'user_titles', 'user_equipped_title', 'ticket_ledger', 'title_settlements'];
+const BACKUP_TABLES = ['users', 'teachers', 'teacher_subjects', 'reviews', 'replies', 'reports', 'feedback', 'courses', 'course_reviews', 'course_replies', 'audit_log', 'sessions', 'rate_limits', 'email_codes', 'usage_days', 'titles', 'user_titles', 'user_equipped_title', 'ticket_ledger', 'title_settlements', 'user_messages', 'user_notification_state'];
 
 function sqlLiteral(v) {
   if (v === null || v === undefined) return 'NULL';
@@ -4991,6 +5195,10 @@ async function adminRoute(req, env, p, m) {
   }
 
   if (!tokenOk) throw new HttpError(401, 'unauthorized', '管理口令不对');
+
+  let messageHit = p.match(/^\/api\/admin\/users\/(\d+)\/messages$/);
+  if (messageHit && m === 'GET') return adminMessageThread(env, Number(messageHit[1]));
+  if (messageHit && m === 'POST') return adminSendMessage(req, env, Number(messageHit[1]), null);
 
   if (p === '/api/admin/titles' && m === 'GET') return adminListTitles(env);
   if (p === '/api/admin/title' && m === 'POST') return adminSaveTitle(req, env);
@@ -5078,17 +5286,34 @@ async function adminRoute(req, env, p, m) {
 
   if (p === '/api/admin/users' && m === 'GET') {
     await ensureAvatarTable(env);
+    const url = new URL(req.url);
+    const page = Math.max(1, Math.floor(Number(url.searchParams.get('page')) || 1));
+    const perPage = 20;
+    const q = String(url.searchParams.get('q') || '').trim().slice(0, 40);
+    const where = q ? ' WHERE (nickname LIKE ? OR CAST(seq AS TEXT) LIKE ?)' : '';
+    const args = q ? ['%' + q + '%', '%' + q + '%'] : [];
+    const totalRow = await env.DB.prepare('SELECT COUNT(*) AS n FROM users' + where).bind(...args).first();
+    const total = Number((totalRow && totalRow.n) || 0);
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
     const rs = await env.DB.prepare(
-      'SELECT id, nickname, sid_tail, status, ban_until, ban_reason, realname_enc, created_at, ' +
+      'SELECT id, seq, nickname, sid_tail, status, is_admin, is_ops, ban_until, ban_reason, realname_enc, created_at, ' +
         '(SELECT ver FROM avatars av WHERE av.user_id=users.id) AS avatar_ver ' +
-        'FROM users ORDER BY id DESC LIMIT 200'
-    ).all();
+        'FROM users' + where + ' ORDER BY id DESC LIMIT ? OFFSET ?'
+    ).bind(...args, perPage, (page - 1) * perPage).all();
     const rows = await Promise.all((rs.results || []).map(async (u) => ({
       ...u,
       realname: u.realname_enc ? await safeDec(env, u.realname_enc) : null,
       realname_enc: undefined,
     })));
-    return json({ ok: true, users: rows });
+    return json({
+      ok: true,
+      users: rows,
+      page,
+      per_page: perPage,
+      total,
+      total_pages: totalPages,
+      has_more: page < totalPages,
+    });
   }
 
   if (p === '/api/admin/user' && m === 'POST') {

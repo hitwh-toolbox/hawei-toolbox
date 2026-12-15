@@ -433,7 +433,7 @@ d.calc = new ExpDef.CalcFn() {
         d.out("t_lam", "2. 导热系数 λ");
         d.out("t_err", "3. 相对误差 δ");
 
-                ExpDef.ChartDef tc = d.chart("冷却曲线（每 20 s 一点）", "时间 t (s)", "温度 T (℃)");
+                ExpDef.ChartDef tc = d.chart("冷却曲线（每 20 s 一点）", "时间 t (s)", "电压U(mV)");
         tc.add("实测");
         tc.add("拟合直线");
         d.chartFn = new ExpDef.ChartFn() {

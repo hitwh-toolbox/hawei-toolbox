@@ -174,7 +174,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   </div>
   <div style="display:flex;align-items:center;gap:10px">
     <div id="userbar"></div>
-<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.9.3.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
+<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.10.0.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
   </div>
 </header>
 <main>
@@ -189,6 +189,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   <div id="logs" class="page">
     <h2 class="page-title">📋 更新日志 <button onclick="showPage('home')">← 返回首页</button></h2>
 <div class="card logs-card">
+<div class="log-item"><span class="log-date">2.10.0</span><ul><li>新用户注册赠送 5 张称号兑换券；「我的」昵称后显示当前佩戴称号</li><li>管理员可在成员管理里主动给用户发消息，用户可在消息页回复；消息页顶部新增「清空」</li><li>成员管理每页 20 人，支持搜索和翻页；消息页会显示管理员私信</li><li>大物实验「导热系数测定」拟合图纵坐标改为 电压U(mV)</li><li>App：「使用说明与常见问题」移入「关于与致谢」的更新日志之前；「检查更新」移到「我的」菜单</li></ul></div>
 <div class="log-item"><span class="log-date">2.9.3</span><ul><li>称号系统开屏公告：首次打开 App 会弹一次，可直接前往「我的称号」，点「我已知晓」后不再显示</li><li>「支持一下作者吧~」新增红色定制称号说明并更换赞赏码；「关于与致谢」底部赞赏说明同步更新</li></ul></div>
 <div class="log-item"><span class="log-date">2.9.2</span><ul><li>消息红点刷新更快：前台每 15 秒自动刷新未读消息 / 反馈提醒；打开「我的」先用缓存秒显，再后台更新</li><li>网页版同步接入轻量红点接口，并去掉消息页 60 秒缓存，点开消息即可拉最新</li></ul></div>
 <div class="log-item"><span class="log-date">2.9.1</span><ul><li>「我的 → 称号」改版：可按 全部 / 未拥有 / 已拥有 筛选，每行 3 个称号；未解锁灰色，已解锁正常色</li><li>点称号弹出底部操作栏：未解锁的可用 1 张兑换券解锁，已拥有的可佩戴或卸下</li><li>网页后台新增个人定制称号、直接给指定用户发兑换券；专属称号可一次发给 / 取消多个用户</li></ul></div>
@@ -584,10 +585,11 @@ window.addEventListener('hashchange', function () { render(hashPage()); });
 
 /* ===== 更新提示弹窗（改 DW_UPDATE.ver 即可让弹窗重新出现）===== */
 var DW_UPDATE = {
-  ver: '2.9.3',
-  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.9.3 更新</div>'
-        + '<div>称号系统开屏公告：首次打开 App 会弹一次，可直接前往「我的称号」，点「我已知晓」后不再显示</div>'
-        + '<div>「支持一下作者吧~」新增红色定制称号说明并更换赞赏码；「关于与致谢」底部赞赏说明同步更新</div>'
+  ver: '2.10.0',
+  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.10.0 更新</div>'
+        + '<div>新用户注册送 5 张称号兑换券；「我的」昵称后显示当前佩戴称号</div>'
+        + '<div>管理员成员管理里可主动给用户发消息；消息页顶部新增「清空」；成员管理每页 20 人</div>'
+        + '<div>大物实验「导热系数测定」拟合图纵坐标改为 电压U(mV)；App 检查更新移到「我的」</div>'
         + '{{DL}}'
         + '<div style="margin-top:10px;">QQ 交流群：<b style="color:#C05621;font-size:15px;">752600580</b></div>'
   };
@@ -1100,7 +1102,10 @@ function msgSeen() {
 }
 function countUnread(items, seen) {
   var n = 0;
-  for (var i = 0; i < items.length; i++) if ((items[i].created_at || 0) > seen) n++;
+  for (var i = 0; i < items.length; i++) {
+    if ((items[i].created_at || 0) > seen &&
+        !(items[i].src === 'dm' && !items[i].from_admin)) n++;
+  }
   return n;
 }
 function renderMeHead() {
@@ -1115,7 +1120,7 @@ function renderMeHead() {
   el.innerHTML = '<div class="ava">' + esc((me.nickname || '?').slice(0, 1)) +
     (avVer > 0 && me.id ? '<img src="' + API + '/api/avatar/' + me.id + '?v=' + avVer +
       '" alt="" onerror="this.parentNode.removeChild(this)">' : '') + '</div>' +
-    '<div><div class="me-name">' + esc(me.nickname) + seqTag(me.seq) + '</div>' +
+    '<div><div class="me-name">' + esc(me.nickname) + seqTag(me.seq) + ' ' + titleChip(me) + '</div>' +
     '<div class="me-sub">' + (me.is_admin ? '管理员 · ' : '') +
     (me.status === 'banned' ? '账号受限' : '已登录') + '</div></div>';
 }
@@ -1221,9 +1226,12 @@ function renderMsg() {
   var seen = msgSeen();
   var unread = countUnread(items, seen);
   var cap = items.length >= 100 ? '（仅显示最近 100 条）' : '';
+  var actions = '';
+  if (unread) actions += '<button class="log-btn" id="btnReadAll" style="color:#2b6cb0;border-color:#90cdf4;background:#ebf8ff">全部已读</button>';
+  if (items.length) actions += '<button class="log-btn" id="btnClearMsg" style="color:#c53030;border-color:#feb2b2;background:#fff5f5">清空</button>';
   var head = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">' +
     '<div class="me-sub" style="margin:0">共 ' + items.length + ' 条 · 未读 ' + unread + ' 条' + cap + '</div>' +
-    (unread ? '<button class="log-btn" id="btnReadAll" style="color:#2b6cb0;border-color:#90cdf4;background:#ebf8ff">全部已读</button>' : '') +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap">' + actions + '</div>' +
     '</div>';
   if (!items.length) {
     $('meMsg').innerHTML = head + '<div class="me-empty">还没有新消息<br><br>别人回复或点赞你的评价、管理员回复你的反馈和举报、收到兑换券，都会出现在这里</div>';
@@ -1234,9 +1242,13 @@ function renderMsg() {
     var isLike = it.src === 'lt' || it.src === 'lc';
     var isReport = it.src === 'rr';
     var isTicket = it.src === 'tk';
+    var isDm = it.src === 'dm';
     var label = isTicket ? ('发给你 ' + (it.amount || 0) + ' 张兑换券')
-      : (isReport ? '回复了你的举报' : (isReply ? '回复了你的评价' : (isLike ? '赞了你的评价' : '回复了你的反馈')));
-    var who = isTicket ? '哈威工具箱' : ((isReply || isLike) ? (it.nickname || '有人') : '管理员');
+      : (isDm ? (it.from_admin ? '给你发来一条消息' : '回复了管理员')
+        : (isReport ? '回复了你的举报' : (isReply ? '回复了你的评价' : (isLike ? '赞了你的评价' : '回复了你的反馈'))));
+    var who = isTicket ? '哈威工具箱'
+      : (isDm ? (it.from_admin ? '管理员' : '我')
+        : ((isReply || isLike) ? (it.nickname || '有人') : '管理员'));
     var go = '';
     if (isTicket) go = 'title';
     if (isReply || isLike) {
@@ -1249,6 +1261,7 @@ function renderMsg() {
       '<div style="font-size:13px;color:#4a5568;margin-top:6px">' + esc(clip(it.body || it.review_body || '', 70)) + '</div>' +
       (it.src === 'rr' ? '<div class="mini" style="margin-top:4px">你举报的理由：' + esc(clip(it.review_body || '', 40)) + '</div>' : '') +
       (it.src === 'tk' ? '<div class="mini" style="margin-top:4px">点击查看「我的 → 称号」</div>' : '') +
+      (isDm && it.from_admin ? '<button class="log-btn" data-dm-reply="1" style="margin-top:8px;color:#2b6cb0;border-color:#90cdf4;background:#ebf8ff">回复管理员</button>' : '') +
       '<div class="rm"><span>' + fmtWhen(it.created_at) + '</span></div></div>';
   }).join('');
   $('meMsg').innerHTML = head + rows;
@@ -1264,8 +1277,46 @@ function renderMsg() {
       }
     };
   });
+  Array.prototype.forEach.call($('meMsg').querySelectorAll('[data-dm-reply]'), function (b) {
+    b.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var text = window.prompt('回复管理员', '');
+      if (text === null) return;
+      text = text.trim();
+      if (!text) return;
+      b.disabled = true;
+      api('/api/messages', { method: 'POST', body: { body: text } }).then(function () {
+        toast('已回复管理员');
+        return loadNotifications();
+      }).then(function () {
+        renderMsg();
+        markMsgRead();
+      }).catch(function (e) {
+        b.disabled = false;
+        toast(e.message);
+      });
+    };
+  });
   var ra = $('btnReadAll');
   if (ra) ra.onclick = function () { markMsgRead(); renderMsg(); };
+  var cb = $('btnClearMsg');
+  if (cb) cb.onclick = function () {
+    if (!confirm('清空全部消息？\n只清空你这边的消息列表，管理员那边仍保留会话记录。')) return;
+    cb.disabled = true;
+    api('/api/notifications', { method: 'DELETE' }).then(function () {
+      meCache.items = [];
+      meCache.notifyP = null;
+      try { localStorage.setItem(msgSeenKey(), String(Date.now())); } catch (e) {}
+      meCache.badgeN = 0;
+      meCache.badgeAt = Date.now();
+      renderMsg();
+      updateMsgBadge();
+      toast('消息已清空');
+    }).catch(function (e) {
+      cb.disabled = false;
+      toast(e.message);
+    });
+  };
 }
 function markMsgRead() {
   var items = meCache.items || [];
@@ -1299,7 +1350,8 @@ function updateDot() {
     if (meCache.badgeP === p) meCache.badgeP = null;
     if (token() !== tk || !state.me || msgSeen() !== since) return;
     var n = r && r.notif ? ((Number(r.notif.reply) || 0) +
-      (Number(r.notif.like) || 0) + (Number(r.notif.ticket) || 0)) : 0;
+      (Number(r.notif.like) || 0) + (Number(r.notif.ticket) || 0) +
+      (Number(r.notif.dm) || 0)) : 0;
     meCache.badgeN = n;
     meCache.badgeAt = Date.now();
     updateMsgBadge();
@@ -1451,7 +1503,7 @@ function openTitleSheet(id) {
       ab.disabled = true;
       if (act === 'equip' || act === 'unequip') {
         api('/api/me/title', { method: 'POST', body: { title_id: act === 'unequip' ? 0 : tid } })
-          .then(function () { toast(act === 'unequip' ? '已卸下' : '已佩戴'); closeTitleSheet(); loadTitleCenter(); })
+          .then(function () { toast(act === 'unequip' ? '已卸下' : '已佩戴'); closeTitleSheet(); loadTitleCenter(); loadMe(); })
           .catch(function (e) { ab.disabled = false; toast(e.message); });
       } else {
         api('/api/titles/' + tid + '/redeem', { method: 'POST' })
@@ -1473,7 +1525,7 @@ function renderTitleCenter(d) {
   var ts = (d && d.titles) || [];
   var tickets = (d && d.tickets) || 0;
   var head = '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
-    '<div><b style="font-size:15px">🎫 我的兑换券</b><div class="mini">可通过反馈建议或管理员发放获得；1 张兑换券解锁 1 个称号。</div></div>' +
+    '<div><b style="font-size:15px">🎫 我的兑换券</b><div class="mini">新用户注册赠送 5 张；也可通过反馈建议或管理员发放获得。1 张兑换券解锁 1 个称号。</div></div>' +
     '<div style="font-size:26px;font-weight:800;color:#2b6cb0">' + tickets +
     '<span style="font-size:13px;color:#718096"> 张</span></div></div>';
   var filters = [['all', '全部'], ['unowned', '未拥有'], ['owned', '已拥有']];

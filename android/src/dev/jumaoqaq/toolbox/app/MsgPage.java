@@ -41,7 +41,9 @@ public class MsgPage {
                 for (int i = 0; i < items.size(); i++) {
                     java.util.Map<String, Object> it = Net.Json.obj(items.get(i));
                     long at = (long) Net.Json.num(it, "created_at", 0);
-                    if (at > seen && !muted(sp, Net.Json.str(it, "src", "t"))) n++;
+                    String src = Net.Json.str(it, "src", "t");
+                    boolean ownDm = "dm".equals(src) && Net.Json.num(it, "from_admin", 0) == 0;
+                    if (at > seen && !ownDm && !muted(sp, src)) n++;
                 }
                 cb.ok(n);
             }
@@ -58,7 +60,7 @@ public class MsgPage {
     }
 
     static boolean muted(SharedPreferences sp, String src) {
-        if ("tk".equals(src)) return false;
+        if ("tk".equals(src) || "dm".equals(src)) return false;
         boolean like = src != null && src.startsWith("l");
         return sp.getBoolean(like ? "mute_like" : "mute_reply", false);
     }
@@ -181,6 +183,41 @@ public class MsgPage {
         return Ui.scroll(a, inner);
     }
 
+    /** 带「清空」顶栏按钮的消息页。 */
+    public static MainActivity.Page buildPage(final Activity a, final MainActivity host) {
+        final MainActivity.Page page = new MainActivity.Page(build(a, host), "消息", true);
+        page.rightLabel = "清空";
+        page.right = new Runnable() {
+            @Override
+            public void run() {
+                Ui.confirm(a, "清空全部消息", "只清空你这边的消息列表，管理员那边仍保留会话记录。",
+                        "清空", new Runnable() {
+                            @Override
+                            public void run() {
+                                Net.call("DELETE", "/api/notifications", null, Account.token(a),
+                                        new Net.Cb() {
+                                            @Override
+                                            public void ok(Object j) {
+                                                a.getSharedPreferences("notif", 0).edit()
+                                                        .putLong("last_seen", System.currentTimeMillis()).apply();
+                                                Account.sp(a).edit().remove("cache_notifs").apply();
+                                                BadgeCenter.refresh(a);
+                                                Ui.toast(a, "消息已清空");
+                                                host.replace(buildPage(a, host));
+                                            }
+
+                                            @Override
+                                            public void fail(String m) {
+                                                Ui.toast(a, m);
+                                            }
+                                        });
+                            }
+                        });
+            }
+        };
+        return page;
+    }
+
     /** 提醒开关行：左边标题+说明，右边「开 / 关」，点一下切换并即时重算列表。 */
     private static View toggleRow(final Activity a, final SharedPreferences sp,
                                   final String key, final String label, final String desc,
@@ -238,17 +275,20 @@ public class MsgPage {
         boolean fbReply = src.equals("fr");
         // 2.6.3：举报也有回复了，只做管理员→举报人单向，所以不给「继续回复」
         boolean rpReply = src.equals("rr");
+        boolean dm = src.equals("dm");
+        boolean dmAdmin = dm && Net.Json.num(it, "from_admin", 0) == 1;
 
         LinearLayout card = Ui.card(a);
 
         LinearLayout head = Ui.row(a);
-        View av = avatarDot(a, ticket ? "兑" : nick);
+        View av = avatarDot(a, ticket ? "兑" : (dm ? (dmAdmin ? "管" : "我") : nick));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 Ui.dp(a, 30), Ui.dp(a, 30));
         alp.rightMargin = Ui.dp(a, 10);
         head.addView(av, alp);
         LinearLayout hc = Ui.column(a);
         hc.addView(Ui.tv(a, ticket ? "收到 " + amount + " 张兑换券"
+                        : dm ? (dmAdmin ? "管理员给你发来消息" : "你回复了管理员")
                         : fbReply ? "管理员回复了你的反馈"
                         : rpReply ? "管理员回复了你的举报"
                         : nick + (seq > 0 ? "  #" + seq : "")
@@ -359,6 +399,39 @@ public class MsgPage {
                 });
                 card.addView(rp);
             }
+        }
+        if (dmAdmin) {
+            TextView reply = Ui.tv(a, "↩ 回复管理员", 12.5f, Ui.BRAND, true);
+            reply.setPadding(0, Ui.dp(a, 10), 0, 0);
+            reply.setClickable(true);
+            reply.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    EvalPage.promptText(a, "回复管理员",
+                            "管理员会在成员管理里看到你的回复",
+                            new EvalPage.StrCb() {
+                                @Override
+                                public void on(final String s) {
+                                    if (s.trim().length() == 0) return;
+                                    Net.call("POST", "/api/messages",
+                                            "{\"body\":\"" + Account.esc(s) + "\"}",
+                                            Account.token(a), new Net.Cb() {
+                                                @Override
+                                                public void ok(Object j) {
+                                                    Ui.toast(a, "已回复管理员");
+                                                    host.replace(buildPage(a, host));
+                                                }
+
+                                                @Override
+                                                public void fail(String m) {
+                                                    Ui.toast(a, m);
+                                                }
+                                            });
+                                }
+                            });
+                }
+            });
+            card.addView(reply);
         }
         return card;
     }

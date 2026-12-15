@@ -2,7 +2,7 @@
 
 哈威工具箱是面向哈工大（威海）学生的校园工具箱，包含教师/课程评价、实验数据计算、生活点评、反馈与管理后台等功能。
 
-本仓库是 **2026-12-15 的源码快照**，用于公开查看、学习和审计，不是可直接部署的完整发行包。正式生产环境由项目所有者在私有仓库中维护。
+本仓库是 **2026-12-15 的源码快照（2.10.0 修复批次）**，用于公开查看、学习和审计，不是可直接部署的完整发行包。正式生产环境由项目所有者在私有仓库中维护。
 
 > iOS 客户端不在本仓库中。iOS 源码由独立开发者自行维护，仅通过 HTTP API 与本后端对接；客户端对接资料从 [`docs/api/README.md`](docs/api/README.md) 开始。
 
@@ -27,6 +27,7 @@
 - [`docs/api/README.md`](docs/api/README.md)：认证、角色字段、响应约定和安全边界；
 - [`docs/api/ops-admin.md`](docs/api/ops-admin.md)：运营管理员、反馈来源、操作日志边界、称号系统接入说明；
 - [`docs/api/life-review.md`](docs/api/life-review.md)：生活点评接口；
+- [`docs/api/ios-2.10-sync.md`](docs/api/ios-2.10-sync.md)：2.10.0 本轮 iOS 同步清单（新用户券、我的称号、私信、清空消息、成员分页、界面调整）；
 - [`docs/api/CHANGELOG.md`](docs/api/CHANGELOG.md)：客户端 API 变更记录。
 
 测试账号不在此仓库中，由项目所有者私下提供。
