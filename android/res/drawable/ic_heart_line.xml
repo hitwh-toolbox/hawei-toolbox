@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 圆弧空心心形：与 ic_heart_full 同一路径，只描边不填充 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M12,20.35l-0.95,-0.86C6.27,15.23 3,12.24 3,8.9 3,6.2 5.1,4.1 7.7,4.1c1.56,0 3.05,0.73 4.05,1.98l0.25,0.3 0.25,-0.3c1,-1.25 2.49,-1.98 4.05,-1.98 2.6,0 4.7,2.1 4.7,4.8 0,3.34 -3.27,6.33 -8.05,10.59L12,20.35z"/>
+</vector>

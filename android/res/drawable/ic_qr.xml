@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 扫二维码：三个角块 + 右下角小块（标准 QR 图形，单色） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,3h8v8H3zM5,5v4h4V5z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13,3h8v8h-8zM15,5v4h4V5z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,13h8v8H3zM5,15v4h4v-4z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13,13h3v3h-3zM18,13h3v3h-3zM13,18h3v3h-3zM18,18h3v3h-3z" />
+</vector>

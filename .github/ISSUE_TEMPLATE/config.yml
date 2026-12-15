@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞 / Security
+    url: https://github.com/hitwh-toolbox/hawei-toolbox/security/advisories/new
+    about: 请私下报告漏洞，不要在公开 Issue 中提交密钥或用户数据。

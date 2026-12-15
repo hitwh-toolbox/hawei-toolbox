@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><link rel="icon" type="image/png" href="images/icon192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>管理后台</title><link rel="preconnect" href="https://teacher-rating-api.pages.dev" crossorigin>
+<style>
+:root{--bg:#f0f4f8;--card:#fff;--text:#2d3748;--primary:#2b6cb0;--border:#e2e8f0;--muted:#718096;--ok:#38a169;--bad:#c53030;--warn:#dd6b20}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--text)}
+header{background:#2d3748;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:17px}
+main{max-width:1000px;margin:0 auto;padding:18px 14px 60px}
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+input,textarea,select{font-family:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;width:100%;outline:none;background:#fff;color:var(--text)}
+button{font-family:inherit;font-size:13px;padding:7px 13px;border:none;border-radius:7px;cursor:pointer;transition:.15s}
+.b{background:var(--primary);color:#fff;font-weight:600}
+.b:hover{background:#2c5282}
+.g{background:#edf2f7;color:#4a5568}
+.g:hover{background:#e2e8f0}
+.ok{background:#c6f6d5;color:#22543d}
+.ok:hover{background:#9ae6b4}
+.no{background:#fed7d7;color:#742a2a}
+.no:hover{background:#feb2b2}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{background:#fff;border:1px solid var(--border);color:#4a5568;font-weight:600}
+.tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.subtabs{margin:-6px 0 12px}
+.subtabs button{font-size:12px;padding:5px 11px;font-weight:500}
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat div{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 16px;font-size:13px}
+.stat b{font-size:18px;color:var(--primary);margin-left:4px}
+.item{border-bottom:1px dashed var(--border);padding:12px 0}
+.item:last-child{border-bottom:none}
+.item .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.item .who{color:var(--primary);font-weight:600}
+.av{position:relative;overflow:hidden;width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;vertical-align:middle;margin-right:8px;flex:0 0 auto}
+.av img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.item p{margin:7px 0;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.item .acts{display:flex;gap:7px;flex-wrap:wrap}
+.empty{color:var(--muted);text-align:center;padding:26px 0;font-size:14px}
+.err{color:var(--bad);font-size:13px;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#2d3748;color:#fff;padding:10px 18px;border-radius:22px;font-size:14px;opacity:0;transition:.3s;z-index:200}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.hide{display:none}
+.tag{font-size:11px;padding:2px 7px;border-radius:9px;background:#ebf8ff;color:#2b6cb0;margin-left:6px}
+.tag.bad{background:#fed7d7;color:#742a2a}
+.tchip{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600;margin-right:6px;white-space:nowrap}
+.tform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 6px}
+.tform label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.tform .full{grid-column:1/-1}
+.tform .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.ledger{font-size:12px;color:var(--muted);border-top:1px dashed var(--border);margin-top:10px;padding-top:8px}
+.ledger .lrow{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted #edf2f7}
+.opmeta{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.6}
+.opjson{background:#f7fafc;border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0;font:12px/1.55 Consolas,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}
+.opdetails summary{cursor:pointer;font-size:12px;color:var(--primary);margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ 管理后台</h1>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="g" id="btnRefresh">刷新</button>
+    <button class="g" id="btnLogout">换口令</button>
+  </div>
+</header>
+<main>
+  <div class="card" id="loginBox">
+    <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:8px">管理员口令（ADMIN_TOKEN）</label>
+    <div style="display:flex;gap:8px">
+      <input id="tokenInput" type="password" placeholder="粘贴你的 ADMIN_TOKEN">
+      <button class="b" id="btnToken">进入</button>
+    </div>
+    <div class="err" id="loginErr"></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7">
+      口令只保存在这台设备的浏览器里，不会上传到任何地方。换设备要重新输入。
+    </div>
+  </div>
+
+  <div id="panel" class="hide">
+    <div class="stat" id="stats"></div>
+    <div class="tabs" id="mainTabs">
+      <button data-tab="reviews" class="on">评价管理</button>
+      <button data-tab="teachers">老师管理</button>
+      <button data-tab="users">用户与封禁</button>
+      <button data-tab="reports">举报</button>
+      <button data-tab="titles">称号与兑换券</button>
+      <button data-tab="operations">操作日志</button>
+    </div>
+    <div class="tabs subtabs hide" id="subTabs"></div>
+    <div class="card" id="list"></div>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+var API = 'https://teacher-rating-api.pages.dev';
+/* ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ */
+
+var TKEY = 'tr_admin_token';
+var state = { tab: 'reviews', sub: { reviews: 'approved', teachers: 'approved' } };
+
+var STATUS_LABEL = { approved: '已发布', pending: '待审', rejected: '已下架' };
+var EMPTY_REVIEW = {
+  approved: '还没有已发布的评价',
+  pending: '没有待审评价（现在提交即发布，一般不会有）',
+  rejected: '没有已下架的评价'
+};
+var EMPTY_TEACHER = {
+  approved: '还没有老师',
+  pending: '没有待审老师（现在添加即发布，一般不会有）',
+  rejected: '没有已下架的老师'
+};
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function getToken() { try { return localStorage.getItem(TKEY) || ''; } catch (e) { return ''; } }
+function setToken(t) { try { t ? localStorage.setItem(TKEY, t) : localStorage.removeItem(TKEY); } catch (e) {} }
+
+function toast(m) {
+  var el = $('toast'); el.textContent = m; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('show'); }, 2400);
+}
+
+function api(path, opts) {
+  opts = opts || {};
+  var method = opts.method || 'GET';
+  var headers = { 'x-admin-token': getToken() };
+  if (method !== 'GET' && method !== 'HEAD') headers['content-type'] = 'application/json';
+  return fetch(API.replace(/\/+$/, '') + path, {
+    method: method,
+    headers: headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (d) {
+      if (!r.ok) throw new Error(d.message || ('请求失败 ' + r.status));
+      return d;
+    });
+  });
+}
+
+function fmt(ms) {
+  if (!ms) return '-';
+  var d = new Date(ms);
+  function p(n) { return n < 10 ? '0' + n : '' + n; }
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function cnt(arr) {
+  var n = (arr || []).length;
+  return n >= 200 ? '200+' : String(n);
+}
+
+function loadStats() {
+  return Promise.all([
+    api('/api/admin/overview').catch(function () { return {}; }),
+    api('/api/admin/reviews?status=approved').catch(function () { return { reviews: [] }; }),
+    api('/api/admin/teachers?status=approved').catch(function () { return { teachers: [] }; }),
+    api('/api/admin/users').catch(function () { return { users: [] }; })
+  ]).then(function (r) {
+    var ov = r[0] || {};
+    $('stats').innerHTML =
+      '<div>已发布评价<b>' + cnt(r[1] && r[1].reviews) + '</b></div>' +
+      '<div>老师<b>' + cnt(r[2] && r[2].teachers) + '</b></div>' +
+      '<div>注册用户<b>' + cnt(r[3] && r[3].users) + '</b></div>' +
+      '<div>未处理举报<b>' + (ov.open_reports || 0) + '</b></div>';
+    // 待审数量挂在页签上，没有则不显示
+    Array.prototype.forEach.call($('mainTabs').querySelectorAll('button'), function (b) {
+      var k = b.getAttribute('data-tab');
+      var base = { reviews: '评价管理', teachers: '老师管理', users: '用户与封禁', reports: '举报', titles: '称号与兑换券', operations: '操作日志' }[k] || k;
+      var n = 0;
+      if (k === 'reviews') n = ov.pending_reviews || 0;
+      else if (k === 'teachers') n = ov.pending_teachers || 0;
+      else if (k === 'users') n = ov.pending_users || 0;
+      else if (k === 'reports') n = ov.open_reports || 0;
+      b.textContent = base + (n ? ' (' + n + ')' : '');
+    });
+  });
+}
+
+function subOf(tab) { return state.sub[tab] || 'approved'; }
+
+function renderSubTabs() {
+  var box = $('subTabs');
+  if (state.tab !== 'reviews' && state.tab !== 'teachers') {
+    box.classList.add('hide');
+    box.innerHTML = '';
+    return;
+  }
+  box.classList.remove('hide');
+  var cur = subOf(state.tab);
+  box.innerHTML = ['approved', 'pending', 'rejected'].map(function (s) {
+    return '<button data-sub="' + s + '"' + (s === cur ? ' class="on"' : '') + '>' + STATUS_LABEL[s] + '</button>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('[data-sub]'), function (b) {
+    b.onclick = function () {
+      state.sub[state.tab] = b.getAttribute('data-sub');
+      renderSubTabs();
+      loadList();
+    };
+  });
+}
+
+function loadList() {
+  var list = $('list');
+  list.innerHTML = '<div class="empty">加载中…</div>';
+  renderSubTabs();
+  if (state.tab === 'reviews') {
+    var st = subOf('reviews');
+    api('/api/admin/reviews?status=' + st).then(function (d) {
+      var rs = d.reviews || [];
+      list.innerHTML = rs.length ? rs.map(function (r) {
+        var s = r.status || st;
+        var acts = '';
+        if (s === 'pending') {
+          acts = '<button class="ok" data-act="approve" data-id="' + r.id + '">通过</button>' +
+            '<button class="no" data-act="reject" data-id="' + r.id + '">拒绝</button>';
+        } else if (s === 'rejected') {
+          acts = '<button class="ok" data-act="approve" data-id="' + r.id + '">恢复显示</button>';
+        } else {
+          acts = '<button class="g" data-act="reject" data-id="' + r.id + '">下架</button>';
+        }
+        acts += '<button class="no" data-act="delete" data-id="' + r.id + '">删除</button>';
+        return '<div class="item"><div class="top"><span><span class="who">' + esc(r.nickname) + '</span>' +
+          ' → ' + esc(r.teacher_name) + '<span class="tag' + (s === 'rejected' ? ' bad' : '') + '">' +
+          esc(STATUS_LABEL[s] || s) + '</span></span>' +
+          '<span>' + esc(r.sid_tail) + ' 尾号 · ' + fmt(r.created_at) + '</span></div>' +
+          '<p>' + esc(r.body) + '</p>' +
+          '<div class="top" style="margin-bottom:7px">真实姓名：' + (r.realname ? esc(r.realname) : '未填') + '</div>' +
+          '<div class="acts">' + acts + '</div></div>';
+      }).join('') : '<div class="empty">' + EMPTY_REVIEW[st] + '</div>';
+      bindReviewActs();
+    }).catch(showErr);
+  } else if (state.tab === 'teachers') {
+    var st2 = subOf('teachers');
+    api('/api/admin/teachers?status=' + st2).then(function (d) {
+      var ts = d.teachers || [];
+      var note = '<div style="font-size:12px;color:var(--muted);margin:-2px 0 10px">下架只隐藏，不删数据；重新上架点「恢复显示」。</div>';
+      list.innerHTML = (ts.length ? note + ts.map(function (t) {
+        var s = t.status || st2;
+        var acts = '';
+        if (s === 'pending') {
+          acts = '<button class="ok" data-tact="approve" data-id="' + t.id + '">通过</button>' +
+            '<button class="no" data-tact="reject" data-id="' + t.id + '">拒绝</button>';
+        } else if (s === 'rejected') {
+          acts = '<button class="ok" data-tact="approve" data-id="' + t.id + '">恢复显示</button>';
+        } else {
+          acts = '<button class="g" data-tact="reject" data-id="' + t.id + '">下架</button>';
+        }
+        return '<div class="item"><div class="top"><span class="who">' + esc(t.name) +
+          '<span class="tag' + (s === 'rejected' ? ' bad' : '') + '">' + esc(STATUS_LABEL[s] || s) + '</span></span>' +
+          '<span>' + esc(t.subject || '未填科目') + ' · ' + fmt(t.created_at) + '</span></div>' +
+          '<div class="acts">' + acts + '</div></div>';
+      }).join('') : '<div class="empty">' + EMPTY_TEACHER[st2] + '</div>');
+      bindTeacherActs();
+    }).catch(showErr);
+  } else if (state.tab === 'users') {
+    api('/api/admin/users').then(function (d) {
+      var us = d.users || [];
+      var top = '<div style="font-size:12px;color:var(--muted);margin:-2px 0 10px;line-height:1.7">' +
+        '这里可以新建只负责生活点评/投票/档案/评价删除/反馈的运营管理员账号。<br>' +
+        '<button class="b" id="btnNewOps" style="margin-top:6px">新建运营管理员</button></div>';
+      list.innerHTML = top + (us.length ? us.map(function (u) {
+        var banned = u.status === 'banned';
+        return '<div class="item"><div class="top"><span class="who">' + avHtml(u) + esc(u.nickname) +
+          (u.seq ? ' #' + u.seq : '') +
+          '<span class="tag' + (banned ? ' bad' : '') + '">' + esc(u.status) + '</span></span>' +
+          '<span>' + esc(u.sid_tail) + ' 尾号 · ' + fmt(u.created_at) + '</span></div>' +
+          '<div class="top" style="margin:4px 0 7px">真实姓名：' + (u.realname ? esc(u.realname) : '未填') +
+          (banned && u.ban_until ? ' · 解封时间 ' + fmt(u.ban_until) : (banned ? ' · 永久' : '')) +
+          (u.ban_reason ? ' · 原因：' + esc(u.ban_reason) : '') + '</div>' +
+          '<div class="acts">' +
+          (u.status === 'pending' ? '<button class="ok" data-uact="activate" data-id="' + u.id + '">通过审核</button>' : '') +
+          (banned ? '<button class="g" data-uact="unban" data-id="' + u.id + '">解除限制</button>' :
+            '<button class="no" data-uact="ban" data-id="' + u.id + '">限制账号</button>') +
+          '</div></div>';
+      }).join('') : '<div class="empty">还没有用户</div>');
+      bindUserActs();
+      if ($('btnNewOps')) $('btnNewOps').onclick = function () {
+        var nickname = prompt('新运营管理员的昵称（2-16 个字，不要和已有管理员重名）', 'ios-admin');
+        if (nickname === null) return;
+        nickname = nickname.trim();
+        if (!nickname) { toast('先填昵称'); return; }
+        var password = prompt('设置密码（至少 8 位；只显示这一次）', '');
+        if (password === null) return;
+        if (password.length < 8) { toast('密码至少 8 位'); return; }
+        if (!confirm('创建运营管理员「' + nickname + '」？\n该账号只能处理运营权限范围内的内容。')) return;
+        api('/api/auth/ops-bootstrap', { method: 'POST', body: { nickname: nickname, password: password } })
+          .then(function (r) {
+            toast('已创建运营管理员 #' + (r.id || ''));
+            loadList(); loadStats();
+          }).catch(function (e) { toast(e.message); });
+      };
+    }).catch(showErr);
+  } else if (state.tab === 'titles') {
+    loadTitleAdmin();
+  } else if (state.tab === 'operations') {
+    loadOperationLog(true);
+  } else {
+    api('/api/admin/reports').then(function (d) {
+      var rs = d.reports || [];
+      var note = '<div style="font-size:12px;color:var(--muted);margin:-2px 0 10px">这里只读。标记「处理完」请到老师评价页 → 举报箱（需管理员账号登录）。</div>';
+      list.innerHTML = rs.length ? note + rs.map(function (r) {
+        return '<div class="item"><div class="top"><span class="who">' + esc(r.teacher_name || '') + '</span>' +
+          '<span>' + fmt(r.created_at) + '</span></div>' +
+          '<p>' + esc(r.review_body || '（评价已删除）') + '</p>' +
+          '<div class="top">举报理由：' + esc(r.reason || '未填') + '</div></div>';
+      }).join('') : '<div class="empty">没有待处理举报</div>';
+    }).catch(showErr);
+  }
+}
+
+var AV_COLORS = ['#6B46C1', '#2C7A7B', '#C05621', '#2B6CB0', '#B83280', '#38A169', '#D69E2E', '#4A5568'];
+function avatarColor(n) {
+  var h = 0;
+  for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) | 0;
+  return AV_COLORS[Math.abs(h) % AV_COLORS.length];
+}
+/* 用户与封禁列表的头像：有图就显示真图，没设过退回彩色首字（和站点其它地方同一套色板） */
+function avHtml(u) {
+  var n = String((u && u.nickname) || '匿').trim() || '匿';
+  var ver = Number(u && u.avatar_ver) || 0;
+  var uid = Number(u && u.id) || 0;
+  return '<span class="av" style="background:' + avatarColor(n) + '">' + esc(n.charAt(0)) +
+    (ver > 0 && uid ? '<img src="' + API + '/api/avatar/' + uid + '?v=' + ver +
+      '" alt="" loading="lazy" onerror="this.parentNode.removeChild(this)">' : '') + '</span>';
+}
+function showErr(e) {
+  $('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+}
+
+var opState = { offset: 0, rows: [], hasMore: false };
+var OP_LABEL = {
+  ops_bootstrap: '创建运营管理员',
+  admin_bootstrap: '创建/更新管理员',
+  update_teacher: '修改老师档案',
+  add_teacher_subject: '添加老师科目',
+  del_teacher_subject: '删除老师科目',
+  update_course: '修改课程档案',
+  delete_review: '删除老师评价',
+  delete_reply: '删除老师评价回复',
+  delete_course_review: '删除课程评价',
+  delete_course_reply: '删除课程评价回复',
+  delete_teacher: '删除老师',
+  delete_course: '删除课程',
+  merge_teacher: '合并重复老师',
+  create_idea: '发布投票',
+  close_idea: '截止投票',
+  delete_idea: '删除投票',
+  view_dashboard: '查看数据面板',
+  view_feedback: '查看反馈箱',
+  reply_feedback: '回复反馈',
+  delete_feedback: '删除反馈',
+  restore_feedback: '恢复反馈',
+  ticket_feedback: '发放反馈兑换券',
+  create_life_place: '新建生活点评档案',
+  update_life_place: '修改生活点评档案',
+  delete_life_place: '删除生活点评档案',
+  hide_life_place: '隐藏生活点评档案',
+  restore_life_place: '恢复生活点评档案',
+  save_life_review: '保存生活点评',
+  delete_life_review: '删除生活点评',
+  hide_life_review: '隐藏生活点评',
+  restore_life_review: '恢复生活点评',
+  merge_life_place: '合并生活点评档案',
+  delete_life_image: '删除生活点评图片',
+  resolve_life_report: '处理生活点评举报',
+  done_life_report: '处理生活点评举报',
+  open_life_report: '重新打开生活点评举报',
+  reopen_life_report: '重新打开生活点评举报',
+  settle_titles: '结算贡献榜称号',
+  backup_database: '导出数据库备份'
+};
+var OP_ROLE = { 'admin': '管理员', 'ops': '运营管理员', 'admin-token': '管理口令', 'user': '用户' };
+function opActionLabel(a) { return OP_LABEL[a] || a || '-'; }
+function opJsonText(s) {
+  if (!s) return '';
+  try { return JSON.stringify(JSON.parse(s), null, 2); } catch (e) { return String(s); }
+}
+function opRowHtml(o) {
+  var who = o.actor_nickname
+    ? esc(o.actor_nickname) + (o.actor_seq ? ' #' + esc(o.actor_seq) : '')
+    : esc(o.actor || '未知');
+  var role = OP_ROLE[o.actor_role] || (o.actor_role ? esc(o.actor_role) : '历史');
+  var meta = [];
+  if (o.source) meta.push('来源：' + esc(o.source));
+  if (o.ip) meta.push('IP：' + esc(o.ip));
+  var before = o.before_json
+    ? '<details class="opdetails"><summary>修改前</summary><div class="opjson">' + esc(opJsonText(o.before_json)) + '</div></details>'
+    : '';
+  var after = o.after_json
+    ? '<details class="opdetails"><summary>修改后</summary><div class="opjson">' + esc(opJsonText(o.after_json)) + '</div></details>'
+    : '';
+  return '<div class="item"><div class="top"><span><span class="who">' + who + '</span>' +
+    '<span class="tag">' + role + '</span><span class="tag">' + esc(opActionLabel(o.action)) + '</span></span>' +
+    '<span>' + fmt(o.created_at) + '</span></div>' +
+    '<div class="opmeta">目标：' + esc(o.target || '-') +
+    (o.detail ? ' · ' + esc(o.detail) : '') + '</div>' +
+    (meta.length ? '<div class="opmeta">' + meta.join(' · ') + '</div>' : '') +
+    before + after + '</div>';
+}
+function loadOperationLog(reset) {
+  var list = $('list');
+  if (reset) {
+    opState.offset = 0;
+    opState.rows = [];
+    opState.hasMore = false;
+    list.innerHTML = '<div class="empty">加载中…</div>';
+  }
+  api('/api/admin/operations?limit=100&offset=' + opState.offset).then(function (d) {
+    var rows = d.operations || [];
+    opState.rows = opState.rows.concat(rows);
+    opState.offset += rows.length;
+    opState.hasMore = !!d.has_more;
+    var html = '<div class="opmeta" style="margin:0 0 10px">只读记录：管理员/运营管理员的数据操作和敏感读取；普通用户浏览不记。原始操作日志也会记录你通过管理口令执行的操作。</div>';
+    html += opState.rows.length
+      ? opState.rows.map(opRowHtml).join('')
+      : '<div class="empty">还没有操作记录</div>';
+    if (opState.hasMore) {
+      html += '<div style="text-align:center;margin-top:14px"><button class="g" id="opMore">加载更多</button></div>';
+    }
+    list.innerHTML = html;
+    if ($('opMore')) $('opMore').onclick = function () {
+      $('opMore').disabled = true;
+      loadOperationLog(false);
+    };
+  }).catch(showErr);
+}
+
+var adminTitleCache = {};
+var editingTitle = null;
+var adminTicketFilter = { source: '', q: '' };
+function titleModeAdminText(t) {
+  if (t.mode === 'exclusive') {
+    if (Number(t.owner_id || 0) > 0) {
+      return '个人定制 · 发给 ' + (t.owner_nickname ? (t.owner_nickname + ' #' + t.owner_seq) : ('#' + t.owner_seq));
+    }
+    return '专属（管理员发给个人）';
+  }
+  if (t.mode === 'rank') {
+    return '贡献榜 · ' + (t.board === 'month' ? '月榜' : '总榜') + ' 第 ' + t.rank_min +
+      (t.rank_min === t.rank_max ? '' : '–' + t.rank_max) + ' 名';
+  }
+  return '兑换券兑换（1 张）';
+}
+function syncTitleForm() {
+  if (!$('tMode')) return;
+  var mode = $('tMode').value;
+  var rank = mode === 'rank';
+  ['tBoard', 'tMin', 'tMax'].forEach(function (id) { if ($(id)) $(id).disabled = !rank; });
+  if ($('tOwnerWrap')) $('tOwnerWrap').style.display = mode === 'custom' ? '' : 'none';
+}
+function fillTitleForm(t) {
+  editingTitle = t || null;
+  if (!$('tName')) return;
+  $('tEditing').textContent = t ? '正在编辑 #' + t.id : '新建称号';
+  $('tName').value = t ? (t.name || '') : '';
+  $('tIcon').value = t ? (t.icon || '') : '';
+  $('tDesc').value = t ? (t.description || '') : '';
+  var isPersonal = !!(t && Number(t.owner_id || 0) > 0);
+  $('tMode').value = isPersonal ? 'custom' : (t ? (t.mode || 'redeem') : 'redeem');
+  var customOpt = $('tMode').querySelector('option[value="custom"]');
+  if (customOpt) customOpt.disabled = !!t && !isPersonal;
+  $('tOwner').value = t && t.owner_seq ? t.owner_seq : '';
+  $('tOwner').disabled = !!t;
+  $('tMode').disabled = isPersonal;
+  $('tBoard').value = t && t.board === 'month' ? 'month' : 'total';
+  $('tMin').value = t && t.rank_min ? t.rank_min : '1';
+  $('tMax').value = t && t.rank_max ? t.rank_max : '10';
+  var colorPair = t
+    ? (String(t.color_from || '#2B6CB0').toUpperCase() + '|' + String(t.color_to || '#1A4E86').toUpperCase())
+    : '#2B6CB0|#1A4E86';
+  var colorSel = $('tColor');
+  Array.prototype.forEach.call(colorSel.querySelectorAll('option[data-legacy]'), function (o) { o.parentNode.removeChild(o); });
+  var colorFound = Array.prototype.some.call(colorSel.options, function (o) { return o.value === colorPair; });
+  if (!colorFound) {
+    var legacy = document.createElement('option');
+    legacy.value = colorPair;
+    legacy.textContent = '旧自定义（当前）';
+    legacy.setAttribute('data-legacy', '1');
+    colorSel.appendChild(legacy);
+  }
+  colorSel.value = colorPair;
+  $('tStatus').value = t && t.status === 'disabled' ? 'disabled' : 'active';
+  syncTitleForm();
+}
+function loadTitleAdmin() {
+  var list = $('list');
+  list.innerHTML = '<div class="empty">加载中…</div>';
+  editingTitle = null;
+  var qs = '';
+  if (adminTicketFilter.source) qs += 'source=' + encodeURIComponent(adminTicketFilter.source);
+  if (adminTicketFilter.q) qs += (qs ? '&' : '') + 'q=' + encodeURIComponent(adminTicketFilter.q);
+  Promise.all([api('/api/admin/titles'), api('/api/admin/tickets' + (qs ? '?' + qs : ''))]).then(function (r) {
+    var titles = (r[0] && r[0].titles) || [];
+    var ledger = (r[1] && r[1].items) || [];
+    var ts = (r[0] && r[0].stats) || {};
+    var ls = (r[1] && r[1].stats) || {};
+    adminTitleCache = {};
+    titles.forEach(function (t) { adminTitleCache[t.id] = t; });
+    var form = '<div class="card" style="background:#f7fafc">' +
+      '<div class="top" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span class="who">称号编辑</span><span id="tEditing">新建称号</span></div>' +
+      '<div class="tform">' +
+      '<div><label>名称（1-8 字）</label><input id="tName" maxlength="8" placeholder="例如：卷王"></div>' +
+      '<div><label>图标（emoji / 短字符，选填）</label><input id="tIcon" maxlength="16" placeholder="例如 👑"></div>' +
+      '<div><label>获取方式</label><select id="tMode"><option value="redeem">兑换券兑换</option><option value="exclusive">专属（管理员发给个人）</option><option value="custom">定制（只发给一个指定用户）</option><option value="rank">贡献榜发放</option></select></div>' +
+      '<div id="tOwnerWrap" style="display:none"><label>收件人编号（#编号，必须已激活）</label><input id="tOwner" type="number" min="1" placeholder="例如 5"></div>' +
+      '<div><label>榜单（仅贡献榜）</label><select id="tBoard"><option value="total">总榜</option><option value="month">月榜</option></select></div>' +
+      '<div><label>起始名次（1-10）</label><input id="tMin" type="number" min="1" max="10" value="1"></div>' +
+      '<div><label>结束名次（1-10）</label><input id="tMax" type="number" min="1" max="10" value="10"></div>' +
+      '<div class="full"><label>渐变色（预设：绿 / 蓝 / 紫 / 金 / 红）</label><select id="tColor">' +
+      '<option value="#38A169|#2C7A7B">绿</option>' +
+      '<option value="#2B6CB0|#1A4E86">蓝</option>' +
+      '<option value="#6B46C1|#B83280">紫</option>' +
+      '<option value="#D69E2E|#DD6B20">金</option>' +
+      '<option value="#C53030|#742A2A">红</option>' +
+      '</select></div>' +
+      '<div><label>状态</label><select id="tStatus"><option value="active">启用</option><option value="disabled">停用</option></select></div>' +
+      '<div class="full"><label>说明（选填，最多 60 字）</label><input id="tDesc" maxlength="60"></div>' +
+      '<div class="acts"><button class="b" id="tSave">保存称号</button><button class="g" id="tReset">清空表单 / 新建</button></div>' +
+      '</div><div style="font-size:12px;color:var(--muted);line-height:1.7">贡献榜称号的名次按每天更新的总榜 / 月榜计算；月榜称号每月 16 日按上一周期最终前十结算，称号在下一周期有效。个人定制会只出现在收件人的称号页并自动发给对方，创建后不能改收件人（可删除后重建）。改动称号会立即影响已佩戴的显示。</div></div>';
+    var settle = '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<button class="b" id="tSettleTotal">按当前总榜立即结算</button>' +
+      '<button class="b" id="tSettleMonth">重算上一周期月榜称号</button>' +
+      '<span style="font-size:12px;color:var(--muted)">用于新建/修改贡献榜称号后立即生效；重复结算不会重复发称号。</span></div>';
+    var statsHtml = '<div class="card" style="background:#f0fff4"><div style="font-size:13px;line-height:1.8;color:var(--muted)">' +
+      '称号：<b>' + (ts.total || 0) + '</b> 个（启用 ' + (ts.active || 0) + ' / 停用 ' + (ts.disabled || 0) +
+      '；兑换 ' + (ts.redeem || 0) + '、专属 ' + (ts.exclusive || 0) + '、贡献榜 ' + (ts.rank || 0) + '、定制 ' + (ts.custom || 0) + '）<br>' +
+      '兑换券：累计发放 <b>' + (ls.issued || 0) + '</b> 张 · 已兑换 <b>' + (ls.spent || 0) +
+      '</b> 张 · 当前余额 <b>' + (ls.outstanding || 0) + '</b> 张</div></div>';
+    var batch = '<div class="card" style="background:#fffaf0"><div class="top"><span class="who">版本更新发兑换券</span>' +
+      '<span style="font-size:12px;color:var(--muted)">同一版本 + 同一备注 = 同一批次，重复提交不会重发</span></div>' +
+      '<div class="tform">' +
+      '<div><label>版本号</label><input id="bVer" maxlength="20" placeholder="例如 2.9.0"></div>' +
+      '<div><label>每人券数（1-100）</label><input id="bAmount" type="number" min="1" max="100" value="1"></div>' +
+      '<div class="full"><label>备注（选填，最多 50 字）</label><input id="bNote" maxlength="50" placeholder="例如：版本福利"></div>' +
+      '<div class="full"><label><input type="checkbox" id="bAll" style="width:auto;vertical-align:middle"> 发给全部活跃用户（不勾选则只发给下方编号）</label></div>' +
+      '<div class="full"><label>指定用户编号（#编号，逗号分隔）</label><input id="bSeqs" placeholder="例如 1,2,3"></div>' +
+      '<div class="acts"><button class="b" id="bGrant">发放兑换券</button></div></div></div>';
+    var manual = '<div class="card" style="background:#f0fff4"><div class="top"><span class="who">直接发兑换券</span>' +
+      '<span style="font-size:12px;color:var(--muted)">指定用户，可一人或多人</span></div>' +
+      '<div class="tform">' +
+      '<div><label>用户编号（#编号，逗号分隔）</label><input id="mSeqs" placeholder="例如 2,15,239"></div>' +
+      '<div><label>每人券数（1-100）</label><input id="mAmount" type="number" min="1" max="100" value="1"></div>' +
+      '<div class="full"><label>理由（选填，最多 60 字）</label><input id="mReason" maxlength="60" placeholder="例如：活动奖励"></div>' +
+      '<div class="acts"><button class="b" id="mGrant">发放兑换券</button></div></div></div>';
+    var filterHtml = '<div class="tform" style="margin-bottom:6px">' +
+      '<div><label>流水来源</label><select id="tSource"><option value="">全部</option><option value="feedback">反馈奖励</option><option value="version">版本发放</option><option value="manual">手动发放</option><option value="redeem">兑换称号</option></select></div>' +
+      '<div><label>搜索</label><input id="tQ" maxlength="40" value="' + esc(adminTicketFilter.q) + '" placeholder="昵称 / 编号 / 理由"></div>' +
+      '<div class="acts"><button class="g" id="tFilter">筛选</button></div></div>';
+    var rows = titles.length ? titles.map(function (t) {
+      var from = t.color_from || '#2B6CB0', to = t.color_to || '#1A4E86', tc = t.text_color || '#FFFFFF';
+      return '<div class="item"><div class="top"><span class="who">' +
+        '<span class="tchip" style="background:linear-gradient(90deg,' + from + ',' + to + ');color:' + tc + '">' +
+        (t.icon ? esc(t.icon) + ' ' : '') + esc(t.name) + '</span>' +
+        '<span class="tag' + (t.status === 'active' ? '' : ' bad') + '">' + (t.status === 'active' ? '启用' : '停用') + '</span></span>' +
+        '<span>' + esc(titleModeAdminText(t)) + ' · 拥有 ' + (t.owners || 0) + ' 人</span></div>' +
+        (t.description ? '<p>' + esc(t.description) + '</p>' : '') +
+        '<div class="acts">' +
+        '<button class="g" data-tedit="' + t.id + '">编辑</button>' +
+        '<button class="' + (t.status === 'active' ? 'no' : 'ok') + '" data-ttoggle="' + t.id + '">' + (t.status === 'active' ? '停用' : '启用') + '</button>' +
+        (t.mode === 'exclusive' && !Number(t.owner_id || 0) ? '<button class="ok" data-tgrant="' + t.id + '">发给用户</button><button class="no" data-trevoke="' + t.id + '">取消用户称号</button>' : '') +
+        (!t.owners || Number(t.owner_id || 0) > 0 ? '<button class="no" data-tdel="' + t.id + '">删除</button>' : '') +
+        '</div></div>';
+    }).join('') : '<div class="empty">还没有称号</div>';
+    var ledgerRows = ledger.length ? ledger.map(function (x) {
+      var who = x.nickname ? esc(x.nickname) + (x.seq ? ' #' + x.seq : '') : '用户 #' + x.user_id;
+      var sign = x.delta > 0 ? '+' : '';
+      var src = x.source === 'feedback' ? '反馈奖励'
+        : (x.source === 'version' ? ('版本发放 ' + (x.source_ref || ''))
+          : (x.source === 'manual' ? '手动发放' : (x.source === 'redeem' ? '兑换称号' : x.source)));
+      return '<div class="lrow"><span>' + fmt(x.created_at) + ' · ' + who + ' · ' + esc(x.reason || src) + '</span>' +
+        '<span style="color:' + (x.delta > 0 ? '#2f855a' : '#c53030') + '">' + sign + x.delta + '</span></div>';
+    }).join('') : '<div class="empty" style="padding:12px 0">还没有兑换券记录</div>';
+    list.innerHTML = statsHtml + form + settle + manual + batch +
+      '<h3 style="font-size:15px;margin:6px 0 4px">称号列表</h3>' + rows +
+      '<div class="ledger"><b style="color:var(--text)">最近兑换券流水' + (ledger.length >= 300 ? '（只显示最近 300 条）' : '') + '</b>' +
+      filterHtml + ledgerRows + '</div>';
+    fillTitleForm(null);
+    if ($('tSource')) $('tSource').value = adminTicketFilter.source;
+    bindTitleAdmin();
+  }).catch(showErr);
+}
+function bindTitleAdmin() {
+  if ($('tMode')) $('tMode').onchange = syncTitleForm;
+  if ($('tReset')) $('tReset').onclick = function () { fillTitleForm(null); };
+  if ($('tSave')) $('tSave').onclick = function () {
+    var uiMode = $('tMode').value;
+    var personal = uiMode === 'custom';
+    var mode = personal ? 'exclusive' : uiMode;
+    var colorPair = ($('tColor').value || '#2B6CB0|#1A4E86').split('|');
+    var body = {
+      id: editingTitle ? editingTitle.id : 0,
+      name: $('tName').value.trim(),
+      icon: $('tIcon').value.trim(),
+      description: $('tDesc').value.trim(),
+      mode: mode,
+      personal: personal,
+      color_from: colorPair[0],
+      color_to: colorPair[1],
+      status: $('tStatus').value
+    };
+    if (mode === 'rank') {
+      body.board = $('tBoard').value;
+      body.rank_min = Number($('tMin').value);
+      body.rank_max = Number($('tMax').value);
+    }
+    if (personal) {
+      var ownerSeq = Number(String($('tOwner').value).replace(/^#/, '').trim());
+      if (!ownerSeq) { toast('个人定制要填收件人的用户编号'); return; }
+      body.owner_seq = ownerSeq;
+    }
+    if (!body.name) { toast('先填称号名称'); return; }
+    $('tSave').disabled = true;
+    api('/api/admin/title', { method: 'POST', body: body }).then(function () {
+      toast('已保存'); loadTitleAdmin();
+    }).catch(function (e) { $('tSave').disabled = false; toast(e.message); });
+  };
+  if ($('tSettleTotal')) $('tSettleTotal').onclick = function () {
+    $('tSettleTotal').disabled = true;
+    api('/api/admin/titles/settle', { method: 'POST', body: { board: 'total' } })
+      .then(function (d) { toast('总榜称号已结算（前 ' + (d.count || 0) + ' 名）'); loadTitleAdmin(); })
+      .catch(function (e) { $('tSettleTotal').disabled = false; toast(e.message); });
+  };
+  if ($('tSettleMonth')) $('tSettleMonth').onclick = function () {
+    $('tSettleMonth').disabled = true;
+    api('/api/admin/titles/settle', { method: 'POST', body: { board: 'month' } })
+      .then(function (d) { toast('上一周期月榜称号已结算（' + (d.prev_cycle || '') + '，新发 ' + (d.awarded || 0) + ' 条）'); loadTitleAdmin(); })
+      .catch(function (e) { $('tSettleMonth').disabled = false; toast(e.message); });
+  };
+  if ($('bGrant')) $('bGrant').onclick = function () {
+    var version = $('bVer').value.trim();
+    var amount = Number($('bAmount').value);
+    var note = $('bNote').value.trim();
+    var all = $('bAll').checked;
+    var seqs = all ? [] : $('bSeqs').value.split(/[,，\s]+/).map(function (s) {
+      return Number(String(s).replace(/^#/, '').trim());
+    }).filter(function (n) { return n > 0; });
+    if (!version) { toast('先填版本号'); return; }
+    if (!(amount >= 1 && amount <= 100) || Math.floor(amount) !== amount) { toast('每人券数要填 1-100 的整数'); return; }
+    if (!all && !seqs.length) { toast('填指定用户编号，或勾选全部活跃用户'); return; }
+    var who = all ? '全部活跃用户' : ('编号 #' + seqs.join(', #'));
+    if (!confirm('给 ' + who + ' 每人发 ' + amount + ' 张兑换券？\n版本：' + version + (note ? '，备注：' + note : '') +
+      '\n同一版本 + 同一备注重复提交不会重发。')) return;
+    $('bGrant').disabled = true;
+    api('/api/admin/tickets/batch', { method: 'POST', body: { version: version, amount: amount, note: note, all: all, seqs: seqs } })
+      .then(function (d) { toast(d.message || '已发放'); loadTitleAdmin(); })
+      .catch(function (e) { $('bGrant').disabled = false; toast(e.message); });
+  };
+  if ($('mGrant')) $('mGrant').onclick = function () {
+    var raw = $('mSeqs').value;
+    var seqs = String(raw).split(/[,，\s]+/).map(function (s) {
+      return Number(String(s).replace(/^#/, '').trim());
+    }).filter(function (n) { return n > 0; });
+    seqs = seqs.filter(function (n, i) { return seqs.indexOf(n) === i; });
+    var amount = Number($('mAmount').value);
+    var reason = $('mReason').value.trim();
+    if (!seqs.length) { toast('填至少一个用户编号'); return; }
+    if (!(amount >= 1 && amount <= 100) || Math.floor(amount) !== amount) { toast('每人券数要填 1-100 的整数'); return; }
+    if (!confirm('给编号 #' + seqs.join(', #') + ' 每人发 ' + amount + ' 张兑换券？\n理由：' + (reason || '管理员发放'))) return;
+    $('mGrant').disabled = true;
+    api('/api/admin/tickets/grant', { method: 'POST', body: { seqs: seqs, amount: amount, reason: reason } })
+      .then(function (d) { toast(d.message || '已发放'); loadTitleAdmin(); })
+      .catch(function (e) { $('mGrant').disabled = false; toast(e.message); });
+  };
+  if ($('tFilter')) $('tFilter').onclick = function () {
+    adminTicketFilter.source = $('tSource').value;
+    adminTicketFilter.q = $('tQ').value.trim();
+    loadTitleAdmin();
+  };
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-tedit]'), function (b) {
+    b.onclick = function () {
+      var t = adminTitleCache[Number(b.getAttribute('data-tedit'))];
+      if (t) fillTitleForm(t);
+    };
+  });
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-ttoggle]'), function (b) {
+    b.onclick = function () {
+      var t = adminTitleCache[Number(b.getAttribute('data-ttoggle'))];
+      if (!t) return;
+      var next = t.status === 'active' ? 'disabled' : 'active';
+      if (!confirm('确定把称号「' + t.name + '」' + (next === 'disabled' ? '停用' : '启用') + '？')) return;
+      b.disabled = true;
+      api('/api/admin/title', { method: 'POST', body: { id: t.id, status: next } })
+        .then(function () { toast('已更新'); loadTitleAdmin(); })
+        .catch(function (e) { b.disabled = false; toast(e.message); });
+    };
+  });
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-tdel]'), function (b) {
+    b.onclick = function () {
+      var t = adminTitleCache[Number(b.getAttribute('data-tdel'))];
+      if (!t) return;
+      var isPersonal = Number(t.owner_id || 0) > 0;
+      if (!confirm(isPersonal
+        ? ('删除个人定制称号「' + t.name + '」？收件人的这个称号和佩戴也会一起移除。')
+        : ('删除称号「' + t.name + '」？没有用户拥有的称号才能删除。'))) return;
+      b.disabled = true;
+      api('/api/admin/title', { method: 'POST', body: { id: t.id, action: 'delete' } })
+        .then(function () { toast('已删除'); loadTitleAdmin(); })
+        .catch(function (e) { b.disabled = false; toast(e.message); });
+    };
+  });
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-tgrant], [data-trevoke]'), function (b) {
+    b.onclick = function () {
+      var id = Number(b.getAttribute('data-tgrant') || b.getAttribute('data-trevoke'));
+      var t = adminTitleCache[id];
+      var grant = b.hasAttribute('data-tgrant');
+      var raw = prompt(grant ? '输入用户编号（#编号，多个用逗号或空格分隔）' : '输入要取消称号的用户编号（#编号，多个用逗号或空格分隔）', '');
+      if (raw === null) return;
+      var seqs = String(raw).split(/[,，\s]+/).map(function (s) {
+        return Number(String(s).replace(/^#/, '').trim());
+      }).filter(function (n) { return n > 0; });
+      seqs = seqs.filter(function (n, i) { return seqs.indexOf(n) === i; });
+      if (!seqs.length) { toast('编号不对'); return; }
+      var tn = t ? t.name : '';
+      if (!confirm(grant
+        ? ('发放称号「' + tn + '」给 ' + seqs.length + ' 个用户（#' + seqs.join(', #') + '）？')
+        : ('取消 ' + seqs.length + ' 个用户的称号「' + tn + '」？'))) return;
+      b.disabled = true;
+      var i = 0, done = 0, fail = 0, firstErr = '';
+      (function next() {
+        if (i >= seqs.length) {
+          toast('已处理 ' + done + ' 个用户' + (fail ? '，失败 ' + fail + ' 个' + (firstErr ? '：' + firstErr : '') : ''));
+          loadTitleAdmin();
+          return;
+        }
+        var seq = seqs[i++];
+        api('/api/admin/title/grant', { method: 'POST', body: { title_id: id, seq: seq, action: grant ? 'grant' : 'revoke' } })
+          .then(function () { done++; next(); })
+          .catch(function (e) { fail++; if (!firstErr) firstErr = e.message || '请求失败'; next(); });
+      })();
+    };
+  });
+}
+
+function bindReviewActs() {
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-act]'), function (b) {
+    b.onclick = function () {
+      var act = b.getAttribute('data-act'), id = Number(b.getAttribute('data-id'));
+      if (act === 'delete' && !confirm('直接删除这条评价？无法恢复。')) return;
+      if (act === 'reject' && !confirm('下架后学生在页面上看不到这条评价，数据保留、可随时恢复。确定？')) return;
+      api('/api/admin/review', { method: 'POST', body: { id: id, action: act } }).then(function () {
+        toast('已' + ({ approve: '通过', reject: '下架', delete: '删除' }[act]));
+        loadList(); loadStats();
+      }).catch(function (e) { toast(e.message); });
+    };
+  });
+}
+
+function bindTeacherActs() {
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-tact]'), function (b) {
+    b.onclick = function () {
+      var act = b.getAttribute('data-tact'), id = Number(b.getAttribute('data-id'));
+      if (act === 'reject' && !confirm('下架后学生看不到这位老师和它下面的评价（数据保留），确定？')) return;
+      api('/api/admin/teacher', { method: 'POST', body: { id: id, action: act } }).then(function () {
+        toast('已' + ({ approve: '通过', reject: '下架' }[act]));
+        loadList(); loadStats();
+      }).catch(function (e) { toast(e.message); });
+    };
+  });
+}
+
+function bindUserActs() {
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-uact]'), function (b) {
+    b.onclick = function () {
+      var act = b.getAttribute('data-uact'), id = Number(b.getAttribute('data-id'));
+      var body = { id: id, action: act };
+      if (act === 'ban') {
+        var days = prompt('限制多少天？（填 0 = 永久）', '7');
+        if (days === null) return;
+        var reason = prompt('原因（自己看得懂就行，可选）', '');
+        body.days = Number(days) || 0;
+        body.reason = reason || '';
+        if (!confirm('确定限制这个账号？')) return;
+      }
+      api('/api/admin/user', { method: 'POST', body: body }).then(function () {
+        toast('已处理');
+        loadList(); loadStats();
+      }).catch(function (e) { toast(e.message); });
+    };
+  });
+}
+
+function enter() {
+  var t = $('tokenInput').value.trim();
+  if (!t) { $('loginErr').textContent = '先填口令'; return; }
+  setToken(t);
+  api('/api/admin/overview').then(function () {
+    $('loginBox').classList.add('hide');
+    $('panel').classList.remove('hide');
+    loadStats();
+    loadList();
+  }).catch(function (e) {
+    setToken('');
+    $('loginErr').textContent = '口令不对：' + e.message;
+  });
+}
+
+Array.prototype.forEach.call($('mainTabs').querySelectorAll('button'), function (b) {
+  b.onclick = function () {
+    Array.prototype.forEach.call($('mainTabs').querySelectorAll('button'), function (x) { x.classList.remove('on'); });
+    b.classList.add('on');
+    state.tab = b.getAttribute('data-tab');
+    loadList();
+  };
+});
+
+$('btnToken').onclick = enter;
+$('tokenInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') enter(); });
+$('btnRefresh').onclick = function () { loadStats(); loadList(); };
+$('btnLogout').onclick = function () {
+  setToken('');
+  $('panel').classList.add('hide');
+  $('loginBox').classList.remove('hide');
+  $('tokenInput').value = '';
+};
+
+if (getToken()) {
+  api('/api/admin/overview').then(function () {
+    $('loginBox').classList.add('hide');
+    $('panel').classList.remove('hide');
+    loadStats();
+    loadList();
+  }).catch(function () { setToken(''); });
+}
+
+/* 2.5.0：网页访问统计（本机若也用普通账号登录过，就一起记一次） */
+(function () {
+  try {
+    var v = localStorage.getItem('tr_token') || '';
+    if (!v) return;
+    if (sessionStorage.getItem('tr_pinged')) return;
+    sessionStorage.setItem('tr_pinged', '1');
+    fetch(API + '/api/stats/ping', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + v },
+      body: JSON.stringify({ platform: 'web' })
+    }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

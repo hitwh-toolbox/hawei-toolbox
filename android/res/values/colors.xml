@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 设计令牌（UI改造指南 第三节），Java 端 Tokens.java 同源 -->
+    <color name="brand">#2b6cb0</color>
+    <color name="brand_dark">#1a4e86</color>
+    <color name="brand_soft">#eaf2fb</color>
+    <color name="page_bg">#edf1f8</color>
+    <color name="card_bg">#ffffff</color>
+    <color name="ink">#16202f</color>
+    <color name="ink2">#4a5568</color>
+    <color name="muted">#8a94a6</color>
+    <color name="border">#e7ecf3</color>
+    <color name="star">#f6ad1f</color>
+    <color name="star_off">#dde3ec</color>
+    <color name="danger">#c53030</color>
+    <color name="ok">#2f855a</color>
+</resources>

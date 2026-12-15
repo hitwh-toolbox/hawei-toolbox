@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><link rel="icon" type="image/png" href="images/icon192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="theme-color" content="#2b6cb0"><link rel="preconnect" href="https://teacher-rating-api.pages.dev" crossorigin>
+<meta name="description" content="哈威工具箱：大物实验数据处理、老师评价与课程评价入口">
+<link rel="manifest" href="manifest.webmanifest">
+<title>哈威工具箱</title>
+<script>
+/* 旧链接兼容：过去分享出去的是 #/youngs 这类地址，落到 lab.html 的对应页面。
+   先把这次跳转标记为"重载"，否则当用户上次停留的正好是目标页时，lab 的初始页判断会忽略 hash。 */
+(function () {
+  var m = (location.hash || '').match(/^#\/?([A-Za-z0-9_-]+)/);
+  if (m && m[1] !== 'home' && m[1] !== 'logs' && m[1] !== 'me' && m[1] !== 'wish' && m[1] !== 'behavior') {
+    try { sessionStorage.setItem('dw_session', '1'); } catch (e) {}
+    location.replace('lab.html' + location.hash);
+  }
+})();
+</script>
+<style>
+:root{--bg:#f0f4f8;--card:#ffffff;--text:#2d3748;--primary:#2b6cb0;--accent:#3182ce;--border:#e2e8f0;--muted:#718096}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background-color:var(--bg);color:var(--text);display:flex;flex-direction:column;min-height:100vh}
+header{background:var(--primary);color:white;padding:15px 30px;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(0,0,0,.1);position:sticky;top:0;z-index:100}
+.brand{display:flex;align-items:center;gap:14px}
+header .logo{font-size:20px;font-weight:bold;cursor:pointer}
+.log-btn{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.42);border-radius:16px;padding:5px 12px;font-size:13px;cursor:pointer;white-space:nowrap;transition:.2s;font-family:inherit}
+.log-btn:hover{background:rgba(255,255,255,.3)}
+.apk-btn{display:inline-flex;align-items:center;text-decoration:none;line-height:1}
+main{flex:1;padding:30px;max-width:1200px;margin:0 auto;width:100%;display:flex;flex-direction:column}
+.page{display:none;animation:fadeIn .3s ease}
+.page.active{display:block}
+#home.page.active{display:flex;flex-direction:column;flex:1}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;margin-bottom:40px}
+.card{background:var(--card);border-radius:12px;padding:20px;box-shadow:0 4px 15px rgba(0,0,0,.05);border:1px solid var(--border);position:relative;display:flex;flex-direction:column;text-decoration:none;color:inherit;transition:.3s}
+.card:hover{transform:translateY(-5px);box-shadow:0 10px 25px rgba(0,0,0,.1);border-color:var(--accent)}
+.card::before{content:'';position:absolute;top:0;left:0;width:4px;height:100%;background:var(--accent);border-radius:12px 0 0 12px}
+.card .ic{font-size:30px;line-height:1;margin-bottom:14px}
+.card h2{font-size:17px;color:var(--primary);margin-bottom:10px}
+.card p{font-size:13px;color:#718096;line-height:1.6;margin-bottom:15px;flex:1}
+.card .tag{display:inline-block;align-self:flex-start;padding:4px 10px;background:#ebf8ff;color:var(--primary);border-radius:20px;font-size:12px;font-weight:bold}
+h2.page-title{font-size:24px;color:var(--primary);margin-bottom:20px;display:flex;align-items:center;justify-content:space-between}
+h2.page-title button{padding:6px 15px;font-size:14px;cursor:pointer;background:white;border:1px solid var(--accent);color:var(--accent);border-radius:5px;transition:.2s}
+h2.page-title button:hover{background:var(--accent);color:white}
+.logs-card{padding:24px 26px}
+.logs-card::before{display:none}
+.log-item{margin-bottom:18px}
+.log-item:last-child{margin-bottom:0}
+.log-date{display:inline-block;background:#ebf8ff;color:#2b6cb0;border-radius:6px;padding:2px 10px;font-size:13px;font-weight:bold;margin-bottom:8px}
+.log-item ul{margin:0;padding-left:20px;color:#4a5568;font-size:14px;line-height:1.9}
+.log-item li{margin-bottom:2px}
+.credits-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px 24px;margin:auto auto 0;text-align:center}
+.credits-title{font-size:16px;font-weight:bold;color:var(--primary);margin-bottom:6px}
+.credits-lead{font-size:13px;color:#718096;margin-bottom:12px}
+.credit-chip{display:inline-block;margin:4px;background:#ebf8ff;color:#2b6cb0;border:1px solid #bee3f8;border-radius:20px;padding:6px 20px;font-size:14px;font-weight:bold}
+footer{text-align:center;padding:20px;color:#a0aec0;font-size:14px;border-top:1px solid var(--border);margin-top:auto;background:var(--card)}
+footer .warning{color:#e53e3e;font-weight:bold;margin-bottom:5px}
+footer .contact{font-weight:bold;color:var(--primary)}
+.mask{position:fixed;inset:0;background:rgba(45,55,72,.6);z-index:200;display:none;align-items:center;justify-content:center;padding:20px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.mask.show{display:flex}
+/* 登录 / 注册 */
+#userbar{flex:0 0 auto;display:flex;align-items:center;gap:8px}
+.uwrap{position:relative;display:inline-block}
+.nick{background:rgba(255,255,255,.16);padding:5px 12px;border-radius:20px;color:#fff;font-size:13px;border:none;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:2px}
+.seq-light{font-size:11px;color:rgba(255,255,255,.65);margin-left:5px}
+.badge{font-size:11px;padding:3px 8px;border-radius:10px;background:#fefcbf;color:#744210}
+.title-chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;line-height:1.4;vertical-align:middle;margin-left:2px;white-space:nowrap}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ttile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:78px;padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:var(--card);cursor:pointer;transition:.15s;font-family:inherit}
+.ttile:hover{border-color:var(--accent);box-shadow:0 3px 10px rgba(0,0,0,.06)}
+.ttile.locked{background:#f0f3f8}
+.ttile .tt-chip{display:block;max-width:100%;padding:2px 6px;border-radius:9px;font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.ttile .tt-state{font-size:10.5px;line-height:1.2;color:var(--muted)}
+.ttile .tt-state.on{color:var(--primary)}
+.tsheet-mask{position:fixed;inset:0;background:rgba(45,55,72,.45);z-index:240;display:none}
+.tsheet-mask.show{display:block}
+.tsheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:620px;max-height:80vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 35px rgba(0,0,0,.2)}
+.tsheet-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tsheet-head .title-chip{margin-left:0}
+.tsheet-head .x{margin-left:auto;font-size:22px}
+.tsheet .mini{margin-top:8px}
+.tsheet-actions{margin-top:14px}
+.tsheet-actions .btn{width:100%;padding:11px 12px;font-size:14px}
+.usermenu{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);overflow:hidden;min-width:150px;z-index:90}
+.usermenu button{display:block;width:100%;text-align:left;padding:11px 15px;background:#fff;color:#2d3748;font-size:14px;border:none;border-radius:0;cursor:pointer;font-family:inherit}
+.usermenu button:hover{background:#f0f4f8}
+.usermenu button.danger{color:#c53030}
+.modal{background:#fff;border-radius:16px;max-width:420px;width:100%;padding:22px;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h3{font-size:17px;color:var(--primary);margin-bottom:4px;display:flex;justify-content:space-between;align-items:center}
+.x{background:none;border:none;color:#a0aec0;font-size:18px;padding:2px 6px;line-height:1;cursor:pointer}
+.tabs{display:flex;gap:8px;margin:14px 0 4px}
+.btn,.tabs button{font-family:inherit;cursor:pointer;border:none;border-radius:8px;font-size:14px;padding:9px 16px;transition:.18s}
+.tabs button{flex:1;background:#edf2f7;color:#4a5568;font-weight:600}
+.tabs button.on{background:var(--primary);color:#fff}
+.btn{background:var(--primary);color:#fff;font-weight:600}
+.btn:hover{background:#2c5282}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+input{font-family:inherit;font-size:14px;width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--text);outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.12)}
+.err{color:#c53030;font-size:13px;margin-top:10px;min-height:18px}
+.mini{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#2d3748;color:#fff;padding:11px 18px;border-radius:24px;font-size:14px;opacity:0;pointer-events:none;transition:.3s;z-index:300;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.upd{background:#fff;border-radius:16px;max-width:520px;width:100%;min-width:0;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:calc(100dvh - 40px);overflow:auto}
+.upd h3{color:var(--primary);font-size:17px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.upd-x{background:none;border:none;font-size:16px;color:#a0aec0;cursor:pointer;padding:2px 6px}
+.upd-body{font-size:15px;line-height:1.9;color:var(--text);overflow-wrap:anywhere}
+.upd-body div+div{margin-top:8px}
+.upd-actions{display:flex;gap:12px;justify-content:flex-end;margin-top:18px}
+.upd-actions button{padding:9px 20px;border:none;border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;font-family:inherit;transition:.2s}
+.upd-ghost{background:#edf2f7;color:#4a5568}
+.upd-ghost:hover{background:#e2e8f0}
+.upd-main{background:var(--primary);color:#fff}
+.upd-main:hover{background:#2c5282}
+/* ===== 我的（2.5.0）：评价 / 消息 / 贡献 / 账号 ===== */
+.me-head{display:flex;align-items:center;gap:14px;padding:18px 20px;margin-bottom:14px}
+.me-head::before{display:none}
+.ava{position:relative;overflow:hidden;width:46px;height:46px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:bold;flex:0 0 auto}
+.ava img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.ava.sm{width:30px;height:30px;font-size:14px;display:inline-flex;vertical-align:middle;margin-right:8px;flex:0 0 auto}
+.me-name{font-size:17px;font-weight:bold;color:var(--primary);display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.me-sub{font-size:12px;color:var(--muted);margin-top:4px}
+.me-tabs{margin:0 0 14px}
+.me-pane{animation:fadeIn .2s ease}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;background:#edf2f7;color:#4a5568;border:none;border-radius:8px;padding:9px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:.18s}
+.seg button.on{background:var(--primary);color:#fff}
+.row{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:10px;position:relative;cursor:pointer;transition:.2s}
+.row:hover{border-color:var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.row.static{cursor:default}
+.row.static:hover{border-color:var(--border);box-shadow:none}
+.row .rt{font-size:14px;color:var(--text);line-height:1.6;padding-left:2px}
+.row .rm{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row .dot{position:absolute;left:5px;top:18px;width:6px;height:6px;border-radius:50%;background:#e53e3e}
+.me-empty{text-align:center;color:var(--muted);font-size:13px;padding:26px 0}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:10px;margin:4px 0 16px}
+.stat{background:#f7fafc;border:1px solid var(--border);border-radius:10px;padding:10px 8px;text-align:center}
+.stat b{display:block;font-size:20px;color:var(--primary);line-height:1.4}
+.stat span{font-size:12px;color:var(--muted)}
+.mdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#f6e05e;margin-left:6px;vertical-align:middle}
+.rank-no{display:inline-block;width:22px;text-align:center;color:var(--muted);font-weight:bold}
+.rank-no.top{color:#dd6b20}
+/* ===== 许愿盒 / 日常行为分（网页 2.6.7）===== */
+.card-btn{font-family:inherit;text-align:left;cursor:pointer;width:100%}
+textarea{font-family:inherit;font-size:14px;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--text);outline:none;resize:vertical;line-height:1.7}
+textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.12)}
+.beh-grid{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px}
+@media(max-width:560px){.beh-grid{grid-template-columns:1fr}}
+.beh-total{font-size:34px;font-weight:bold;line-height:1.15;letter-spacing:-.5px}
+.beh-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--border)}
+.beh-row:last-child{border-bottom:none}
+.beh-main{flex:1;min-width:0}
+.beh-name{font-size:14px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.beh-time{font-size:11.5px;color:var(--muted);margin-top:3px}
+.beh-memo{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.6;word-break:break-word}
+.beh-score{font-size:15px;font-weight:bold;flex:0 0 auto}
+.beh-del{background:none;border:none;color:#a0aec0;font-size:15px;cursor:pointer;padding:6px 9px;border-radius:8px;font-family:inherit}
+.beh-del:hover{background:#fff5f5;color:#c53030}
+.beh-h{font-size:15px;color:var(--primary);margin-bottom:8px}
+.beh-card p{font-size:13px;color:#4a5568;line-height:1.8}
+#behavior .beh-card{max-width:820px}
+@media(min-width:769px){#behClear,#behOfficial{align-self:flex-start}}
+@media(max-width:768px){header{padding:12px 16px;gap:10px}.brand{flex:1;min-width:0;gap:10px}.hb-txt{display:none}header .logo{font-size:17px}main{padding:14px}.card{padding:16px}h2.page-title{font-size:19px;flex-direction:column;align-items:flex-start;gap:10px}h2.page-title button{font-size:12px;padding:5px 10px}.logs-card{padding:16px}footer{font-size:12px}}
+</style>
+<style>@media(max-width:768px){input,textarea,select{font-size:16px}}</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo" onclick="showPage('home')">🔬 哈威工具箱</div>
+    <button class="log-btn" onclick="showPage('logs')" title="更新日志">📋<span class="hb-txt"> 更新日志</span></button>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div id="userbar"></div>
+<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.9.3.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
+  </div>
+</header>
+<main>
+  <div id="home" class="page active">
+    <div class="grid" id="grid"></div>
+    <div class="credits-box">
+      <div class="credits-title">🙏 致谢名单</div>
+      <div class="credits-lead">感谢以下同学为完善本网站做出的贡献：</div>
+      <div id="credits"></div>
+    </div>
+  </div>
+  <div id="logs" class="page">
+    <h2 class="page-title">📋 更新日志 <button onclick="showPage('home')">← 返回首页</button></h2>
+<div class="card logs-card">
+<div class="log-item"><span class="log-date">2.9.3</span><ul><li>称号系统开屏公告：首次打开 App 会弹一次，可直接前往「我的称号」，点「我已知晓」后不再显示</li><li>「支持一下作者吧~」新增红色定制称号说明并更换赞赏码；「关于与致谢」底部赞赏说明同步更新</li></ul></div>
+<div class="log-item"><span class="log-date">2.9.2</span><ul><li>消息红点刷新更快：前台每 15 秒自动刷新未读消息 / 反馈提醒；打开「我的」先用缓存秒显，再后台更新</li><li>网页版同步接入轻量红点接口，并去掉消息页 60 秒缓存，点开消息即可拉最新</li></ul></div>
+<div class="log-item"><span class="log-date">2.9.1</span><ul><li>「我的 → 称号」改版：可按 全部 / 未拥有 / 已拥有 筛选，每行 3 个称号；未解锁灰色，已解锁正常色</li><li>点称号弹出底部操作栏：未解锁的可用 1 张兑换券解锁，已拥有的可佩戴或卸下</li><li>网页后台新增个人定制称号、直接给指定用户发兑换券；专属称号可一次发给 / 取消多个用户</li></ul></div>
+<div class="log-item"><span class="log-date">2.9.0</span><ul><li>新增称号系统：管理员维护称号，用户在「我的 → 称号」用兑换券兑换、佩戴；每人同时最多佩戴 1 个</li><li>称号支持渐变色和图标；专属称号由管理员发放，贡献榜称号按总榜 / 月榜自动发放；月榜每月 16 日清零</li><li>老师评价、课程评价和贡献榜都显示称号；收到兑换券时消息中心会提醒，版本更新可以批量发券</li><li>网页管理后台新增称号管理、版本发券、称号统计和兑换券流水筛选</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.14</span><ul><li>雨课堂待办默认显示全部：已截止、已交卷、已提交的历史考试 / 作业 / 试卷都保留，按截止时间排在后面；顶部右侧新增「只看未完成」，一键隐藏这些不再需要处理的项</li><li>「设置截止提醒」从右上角挪到左上角，和「只看未完成」分居左右；提醒弹窗和入口文案同步更新</li><li>「大家来投票」支持任意个选项：不再只有 A/B，管理员最多可以加 100 个，投票页按实际选项动态显示</li><li>关于与致谢页补充赞赏名单；「使用说明与常见问题」同步新的待办显示规则</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.13</span><ul><li>新卡片「大家来投票」：这里时不时会有一些想法，每个想法两个选项、一人一票，投完就能看到当前票数</li><li>管理员可以在卡片里直接发想法（一个标题 + 两个选项），也能把想法截止或删掉</li><li>新卡照旧走三层提示：全部功能挂 NEW、首页给一条一次性提示，这期推荐位不再重复推同一张卡</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.12</span><ul><li>首页以后上新卡片不用再撤别人的布局：新卡先在「全部功能」和编辑页挂 NEW，首页给一条一次性提示，点「去看看」或 ✕ 就不再出现</li><li>首页底部新增「推荐」位，每期推一个功能，不占 10 格、可以单独关掉；这一期推的是「日常行为分」</li><li>编辑页拖动卡片支持左右换位了，之前只能上下拖</li></ul></div><div class="log-item"><span class="log-date">2.8.11</span><ul><li>贡献值排行榜、管理员成员管理补上真头像：服务端存了头像的成员在这里也能看到照片，没设过头像仍是彩色首字</li><li>网页版贡献榜、管理后台的用户列表同步显示头像</li></ul></div><div class="log-item"><span class="log-date">2.8.10</span><ul><li>老师评价、课程评价切换排序改为本地排序：点一下立即换顺序，不再每次重新拉一遍列表</li><li>排序规则不变，默认按评分降序，↓ / ↑ 方向、按评价数、按最新和「未评价优先」都和之前一致</li></ul></div><div class="log-item"><span class="log-date">2.8.9</span><ul><li>老师评价、课程评价的排序加上了升序 / 降序：点一下当前选中的排序方式就切换，选中的那一项会带 ↓ / ↑ 标明方向</li><li>默认按评分降序，从高到低排；按评价数、按最新也支持反向排序；「未评价优先」保持原样</li></ul></div><div class="log-item"><span class="log-date">2.8.8</span><ul><li>首页卡片可以自己排了：点首页右上角「编辑」，最多 10 格，大卡片占 2 格、小卡片占 1 格；默认保留 3 张大卡，加上老师评价、许愿盒、哈小工、视频下载 4 张小卡</li><li>编辑页里红色减号移出、绿色加号加回，长按卡片拖动排序，顶部显示「已用 x/10 格」，也能一键恢复默认；至少保留 1 张卡片</li><li>课程评价、日常行为分收进「更多功能」，首页底部点「更多功能」能打开全部 9 个功能，也能从那里管理首页卡片</li><li>小卡高度收紧，少一些下半截留白；编辑页里雨课堂、文件空间、哈小工的图标恢复彩色（2.8.7 为内部测试版，未发布）</li></ul></div><div class="log-item"><span class="log-date">2.8.6</span><ul><li>修复横屏顶部白色状态栏：进入横屏、转屏、从别的界面回来都会重新收起系统栏，不用再点一下画面才消失</li><li>横屏控制条重新做了一版：底部渐变浮层，中间半透明胶囊按钮组，播放 / 上一个 / 下一个 / 倍速 / 分享 / 竖屏和底部进度时间，视觉更干净</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.5</span><ul><li>横屏控制条改成类似 B 站的简略样式：底部一条半透明渐变，只放播放 / 暂停、上一个、下一个、倍速、分享、竖屏和进度时间</li><li>横屏不再显示标题区和一整块大按钮，点画面才出现，3 秒后自动收起</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.4</span><ul><li>播放器里的「音量增强」开关去掉了，默认音量保持现在的 +4 dB；想再调直接按手机侧边音量键</li><li>横屏后视频真全屏：App 顶栏、底栏和系统状态栏一起收起，画面占满屏幕</li><li>横屏时控制条默认隐藏，点一下画面才弹出暂停、上一个、下一个、倍速、分享、竖屏；底部控制条改成半透明，视频能透出来</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.3</span><ul><li>内置播放器界面补齐：上一个 / 播放暂停 / 下一个、倍速（0.5×–2.0×）、分享、横屏播放</li><li>从下载管理点进视频时，会把当前列表里的视频串成播放列表，可以直接切上一个 / 下一个；单独打开一条视频时这两个按钮会置灰</li><li>默认音量增强从 +5 dB 收到 +4 dB，稍微小一点；仍可用手机媒体音量键调整</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.2</span><ul><li>视频下载完成后点「打开视频」直接进 App 内置播放器，不再跳到别的软件；通知栏的「打开」和下载管理里的视频也走内置播放器</li><li>内置播放器默认开启 +5 dB 音量增强，觉得声音小还能按手机音量键继续加；也可以在播放器里关掉增强，或临时改用其他应用打开</li><li>视频链接输入框右上角新增「清空」，粘错链接一键清掉</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.1</span><ul><li>视频下载完成的抖音、快手、B站视频会出现在「我的 → 下载管理」，可以直接打开、转发或删除</li><li>视频下载页完成后新增「在下载管理中查看」按钮，不用再自己找入口</li></ul></div>
+<div class="log-item"><span class="log-date">2.8.0</span><ul><li>首页新增「视频下载」：粘贴一条抖音、快手或B站分享链接，解析后直接保存到相册</li><li>抖音、快手公开视频免登录下载；B站普通公开视频免登录，优先 1080P、H.264/AAC，源没有 1080P 时自动降到 720P / 480P</li><li>支持后台下载和通知栏进度，退出页面不会中断；B站 DASH 音视频自动合并，合并失败会退回 720P 成片</li><li>只做公开视频，不支持图文 / 图集、直播、番剧、课程、付费或 DRM 内容</li></ul></div><div class="log-item"><span class="log-date">2.7.0</span><ul><li>雨课堂底栏新增「正在上课」，位置在「课程」和「作业」中间：进去就能看到老师正在上的课，点一下直接进课堂看课件</li><li>课堂里跟着老师的进度走：老师翻页你这边自动跟；想自己回看就点「上一页 / 下一页」，右上角显示「第 x / y 页 · 老师在第 z 页」，点「回到老师」立刻跳回</li><li>支持老师发的随堂题：单选、多选、投票、填空、主观题都能在 App 里作答并提交，倒计时结束还没交会自动补交；主观题这一版只能交文字，暂不支持配图</li><li>右上角「时间线」能看这堂课发生过什么：什么时候开始上课、老师翻到了哪一页、发过哪几道题，点题目还能跳回去补答</li><li>课堂页控制条下面新增「题目一览」：点开就能看到这份课件哪几页有题、每道题发没发布、截止没截止、你交没交，点一行直接跳到那一页</li><li>要扫动态二维码的课堂，进课堂时直接在 App 里提示扫码：拍一张老师屏幕上的码，或者从相册里选（老师把码截图发群里时用得上），识别成功就自动签到进课堂；静态码课堂会先问一句「直接进」还是「扫码签到」，邀请码课堂点进去就到</li><li>签到凭证只留在内存里，App 被杀掉就得重新签到，这是雨课堂那边的规矩；同一次上课中途退出再进不用重签，会直接接上老师的进度</li><li>课堂上老师开的「位置签到」不支持，App 只做只读提示，不会替你交任何定位信息</li></ul></div><div class="log-item"><span class="log-date">2.6.9</span><ul><li>雨课堂截止提醒的每个提前档位都能单独选择：静默 / 仅声音 / 仅震动 / 声音+震动 / 强提醒</li><li>带震动的档位改为持续震动：点通知、进 App、点「停止震动」、划掉通知或解锁手机才停；5 分钟只是防止没人处理的兜底</li><li>新增勿扰模式（默认开启）：23:30–07:30 不提醒，这段时间到点的提醒统一挪到 07:30；如果作业正好在夜里截止，也等 07:30 再提醒</li><li>每个档位旁边新增「测试」，直接演示真实声音和震动，不用等真到点；旧设置统一迁移为「仅震动」</li><li>新增「后台保活设置」引导：首次保存提醒后自动弹出，也可以从截止提醒弹窗手动进入；三步开启自启动、允许后台活动、锁定最近任务，避免 realme / OPPO 一键清理把闹钟一起清掉</li><li>后台保活自动检查：通知、精确闹钟、电池优化、后台活动缺哪项，截止提醒入口会直接标出；自启动和锁卡系统不开放读取，需手动确认</li></ul></div><div class="log-item"><span class="log-date">2.6.8</span><ul><li>下载管理支持右上角「批量选择」：勾选后可以批量转发（多个文件自动打包 zip），也可以批量删除；只选一个文件时直接分享原文件</li><li>截止提醒弹窗点「保存」时，如果天 / 小时 / 分钟输入框里还有没点「添加」的时间，会提示并保留弹窗，不再把输入框里的提前量漏掉</li><li>杨氏模量零差修正为「钢丝直径 = 6 次读数均值 − 零差」，实验报告里的 Y 值回到正确结果</li><li>雨课堂提醒按账号隔离：切换账号不再串提醒配置，原账号的提前量和存档会保留</li></ul></div><div class="log-item"><span class="log-date">2.6.7</span><ul><li>网页首页与 App 对齐：新增「哈威文件空间」「哈小工」「许愿盒」「日常行为分」四个入口</li><li>许愿盒：想加什么功能写下来就直接进管理员反馈箱，管理员回复会出现在「我的 → 消息」；和反馈共用「每人每小时 5 条」的限制</li><li>日常行为分：记一笔、按时间看明细、删错能撤销、一键清空；只存这台设备，不上传、不同步，换浏览器就没了</li><li>网页下载入口按平台分发：iOS 单独一页教程（未签名 .ipa 要用 Sideloadly 装），安卓仍是直下 apk；APK 体积标注改为实测 6.3 MB</li><li>哈威文件空间里点下载不再失败：请求带上网页的登录态，跳转时也不丢；下完自动进「我的 → 下载管理」</li><li>下载管理新增「网页下载」「实验报告」类别，按时间倒序，文件名不再带乱码前缀</li><li>网页杨氏模量的钢丝直径减去零差，和实验报告上的读数一致</li></ul></div><div class="log-item"><span class="log-date">2.6.6</span><ul><li>修好贡献值页断网时一直转圈、没有重试入口的问题（上一版判断写反了）</li><li>评价最多 2000 字（App / 网页 / 服务端三层都拦），避免超长内容拖慢详情页</li><li>被管理员下架的评价不能再靠「修改」自己恢复上架；课程评价同样处理</li><li>成员管理里被限制的账号会正常标出「（已封禁）」；我的评价刷新失败时保留上次内容</li><li>网页请求 20 秒超时、断网提示中文；登录过期会明确提示重新登录</li><li>看板「今日活跃」按人去重（同一个人 App + 网页不再算两次）；复制按钮不再假成功</li></ul></div><div class="log-item"><span class="log-date">2.6.5</span><ul><li>加载失败不再只能退出重进：消息、我的评价、贡献值、数据看板、成员管理、雨课堂各页都就地给「重试」</li><li>失败原因说人话：网络断了 / 连不上服务器 / 等太久，不再甩英文报错</li><li>消息和「我的评价」缓存秒开，进页面先显示上次内容再静默刷新</li><li>网页端老师、课程列表加载失败时也能点「点这里重试」</li></ul></div><div class="log-item"><span class="log-date">2.6.4</span><ul><li>App 首页「哈威文件空间」「长江雨课堂」换成各自的官方图标，蓝底原色，不再套一层白框</li><li>首页三张主卡高度统一，文件空间卡的介绍收成一行，三个入口上下不再一高一矮</li></ul></div><div class="log-item"><span class="log-date">2.6.3</span><ul><li>举报也能回复了：管理员在反馈箱里回复一句，举报人在「消息」里就能看到，不用再猜有没有人处理</li><li>反馈箱新增「回收站」：删掉的反馈、点过「处理完」的举报都先进回收站，点「恢复」就能放回原处，防手滑</li><li>删除文案改成「移到回收站」，并说明对话记录会保留；回收站里能看到原来的内容和已有回复</li></ul></div><div class="log-item"><span class="log-date">2.6.2</span><ul><li>App 首页新增「哈威文件空间」大卡片，点进去是内嵌的 hitwh.space（小蜗运营的免费开源资料站），可以按课程找笔记和真题、看公告、上传资料</li><li>内嵌网页补齐上传选文件、资料下载、网页弹窗和外部链接；下载的 PDF / 课件不再被当成安装包，能直接用别的应用打开</li></ul></div><div class="log-item"><span class="log-date">2.6.1</span><ul><li>修复切换账号后实验数据可能串号：本地草稿按账号隔离，退出登录时清理消息红点、免打扰、头像缓存和雨课堂提醒</li><li>修复云端重置/删除实验后当前页仍显示旧数据、再次输入又把旧数据传回去的问题</li><li>网页实验页：清空或输错时不再显示上一次结果，老师/课程详情快速切换不会显示错人，登录过期会提示重新登录</li><li>App：批量粘贴实验数据会清掉多余旧行；A4 导出防重复点击并在失败时提示；详情页快速切换排序不会被慢请求覆盖</li><li>修复「张三」和「张三老师」被当成两位老师的问题：疑似重复检查按去掉“老师”后缀后的姓名分组</li></ul></div><div class="log-item"><span class="log-date">2.6.0</span><ul><li>老师评价页支持一个老师多个科目：详情页列出全部科目，登录后点「＋ 科目」补一个（登录用户谁都能加），有权限的人点 ✕ 删除</li><li>老师列表的科目行显示全部科目（如「大物实验 / 大学物理」），顶部科目筛选也按全部科目过滤</li><li>网页与 App 同步；老师的首个科目仍是添加 / 编辑时填的「主科目」</li><li>大物实验「导出 A4」修好：高分屏不再只截到左上角，标题不再混入按钮文字；电脑端直接下载 PDF，不再弹分享；打开实验页的提示改为推荐下载 App（功能更全）</li></ul></div><div class="log-item"><span class="log-date">2.5.9</span><ul><li>头像能同步了：换过头像之后，老师评价、课程评价、回复里的同学都能看到你的图，不再只显示首字</li><li>网页端评价详情也显示头像，没设过头像的人仍是原来的彩色首字</li><li>App 日常行为分页的官网入口会记住登录，杀进程重进不用再登一次</li></ul></div><div class="log-item"><span class="log-date">2.5.7</span><ul><li>实验页「课本 PDF / 怎么填 / 问题反馈」三个按钮改成一行等宽；动态数据控制条改成「− 共 N 项 ＋」步进器，批量粘贴单独一枚按钮</li><li>修复：用「−」收起几项冷却数据后，被收起的数仍参与拟合——现在只按看得见的格子算，删几项结果立刻跟着变</li><li>老师评价的排序选项改成整行等宽，最后一枚不再被右边缘的渐隐阴影压住</li><li>「截止提醒」弹窗换成和 App 其它弹窗一致的圆角白卡样式</li></ul></div><div class="log-item"><span class="log-date">2.5.6</span><ul><li>实验页顶部显示本机保存状态；再次打开自动恢复上次填写，并明确提示，可一键回默认值</li><li>实验列表新增「最近使用 / 继续上次」；搜索支持别名和拼音缩写，没搜到会给可点的关键词建议</li><li>导热冷却数据支持批量粘贴；结果区新增「复制结果」；每个实验新增「怎么填 / 常见问题」和「问题反馈」</li><li>数据异常会在结果区和顶部同时提醒：填反、冷却曲线上升、误差过大、结果为 NaN 时给出具体检查方向</li><li>网页大物实验支持离线：联网打开一次后，断网也能计算；图片仍是原图，不压缩、不降清晰度</li><li>反馈会自动带上实验名、版本和页面入口；本机操作记录不包含具体输入数值</li></ul></div><div class="log-item"><span class="log-date">2.5.5</span><ul><li>实验页输入格式不对时，输入框会变红，结果区出现「点这里定位」提示</li><li>长实验页右下角新增「查看结果」悬浮按钮，填完不用一直往下滑</li><li>LabVIEW 的「扣除零点」「零点参与拟合」整行都可点击，不再只能点右侧小开关</li><li>实验分类 chips 增加边缘渐隐，点最后一个分类后会自动滚回可见区域</li><li>导热等动态数据行的加减按钮移到分区顶部，减少一项后可点「撤销」恢复</li></ul></div><div class="log-item"><span class="log-date">2.5.4</span><ul><li>实验页顶栏的长实验名改用短名，RLC 等名称不再被省略号截断；实验列表和重置确认弹窗仍显示完整名称</li><li>LabVIEW 的「扣除零点」「零点参与拟合」从 1/0 输入改为开关，默认值和计算逻辑不变，重置时也会跟着恢复</li></ul></div><div class="log-item"><span class="log-date">2.5.3</span><ul><li>实验页新增「重置」按钮：确认后一键恢复当前实验的默认输入，导热额外增加的温度行也会回到默认 25 项，并重新计算</li><li>网页「重置本页」同步修好：LabVIEW 的「扣除零点」勾选状态现在也会恢复；导热增减过的数据行会真正收起</li><li>重置只影响当前实验，不会动其他实验的数据；恢复后仍可继续修改和保存</li><li>手机窄屏下搜索框提示改为完整短文案，不再被截断</li></ul></div>
+<div class="log-item"><span class="log-date">2.5.2</span><ul><li>修复：添加 / 编辑老师不填科目时，不再被自动记成「大物实验」；网页和 App 都显示「未填科目」</li><li>实验系统两端对齐：导热第 26–40 个冷却点也参与拟合，中间留空不再把后面的点往前挪；LabVIEW 默认扣除零点；磁耦合第 8 个频率点改为 2.44 MHz；15 个实验名称与网页一致</li><li>密立根网页改成和 App 相同的 8 组 U / t 输入，默认数据仍是前 4 组；电表改装结果补上 ΔI′、ΔU′，弦振动结果小数位对齐网页</li><li>实验列表搜索英文名不再区分大小写，搜 LabVIEW 也能找到</li></ul></div>
+<div class="log-item"><span class="log-date">2.4.5</span><ul><li>添加老师和课程之后直接进评价页，不用再自己到列表里找一遍</li><li>老师信息也能改了：管理员和该词条的添加者可以在详情页修改姓名、科目；课程信息本来就能改</li><li>反馈可以来回聊了：管理员回复之后，你在消息里直接「继续回复」补充说明，不用另外开页面；管理员在反馈箱里能看出哪条是你的追问</li><li>首页「老师评价 / 课程评价」的数字加载方式重做：先显示上次的数字，再静默刷新，不再白等也不再卡一下</li></ul></div><div class="log-item"><span class="log-date">2.4.4</span><ul><li>更新下载弹窗重做：不再是系统灰框，改成 App 统一的圆角卡片，带图标、进度条、百分比和「已下载 / 总大小」</li><li>下载进度实时刷新，弱网下也能看出是不是还在走，不用再猜有没有卡住</li><li>「哈小工」等网页内下载的安装包也用同一个进度弹窗</li></ul></div><div class="log-item"><span class="log-date">2.4.3</span><ul><li>修复：更新弹窗点「下载安装包」后在部分设备上没反应的问题——改成 App 自己下载，下完自动进入安装界面</li><li>手动点「检查更新」时，只要有新版本就弹出更新窗口</li></ul></div><div class="log-item"><span class="log-date">2.4.2</span><ul><li>老师评价、课程评价新增「未评价优先」排序，优先显示还没评价过的；已评价过的按钮变「修改评价」，自动带入原来的星级和内容，自己的评价固定排在最前</li><li>评价详情页新增「热度优先 / 时间优先」切换；评价不再限制 600 字，修改过的评价显示最新时间</li><li>管理员新增「疑似重复检查」：一键找出同名老师，点进详情即可合并；成员管理每位成员显示彩色首字头像</li><li>大物实验页新增「课表下载」；实验详情的课本 PDF 下载移到折叠面板外；「关于与致谢」排版优化，更新日志随版本实时更新</li></ul></div><div class="log-item"><span class="log-date">2.4.1</span><ul><li>App 更新弹窗的「下载安装包」改为直接开始下载（完成后点通知安装），不再跳浏览器</li></ul></div><div class="log-item"><span class="log-date">2.4.0</span><ul><li>管理员可合并重复老师：两个条目的评价合成一份，回复、点赞、评价全部跟着走，不再分散</li><li>反馈箱升级：反馈、许愿、举报统一收进反馈箱，每条标明类型，管理员可给提交者发放贡献分（反馈/许愿 +2、举报 +1.5）</li><li>贡献值明细新增「反馈/举报奖励」一行，规则说明同步更新</li><li>底部栏「我的」新增红点提醒：有新消息或新反馈/举报时亮红点，消息页和反馈箱里也能看出红点来自哪里</li><li>老师列表、课程列表、贡献值页打开瞬间先显示上次的内容，不再闪「—」等加载</li><li>修复：点哈小工的下载链接无法下载软件的问题</li><li>更新方式调整：有新版本时改为弹窗提醒，点一下就能去下载，不再自动下载安装</li></ul></div><div class="log-item"><span class="log-date">2.3.1</span><ul><li>App：编辑资料里可以换头像了；新增贡献值——发评价、添加老师/课程都能攒分，可看明细与前十排行榜；成员管理支持搜索并显示成员总数；小更新自动下载安装，不用再手动装包</li></ul></div><div class="log-item"><span class="log-date">2.3.0</span><ul><li>评价更自由：可以只打分不写文字（纯评分排在列表底部），也可以给自己的评价点赞</li><li>网页端杨氏模量补上「载荷-伸长」拟合图，光敏实验伏安图拆分 5cm/10cm，网页与 App 图表完全一致（各 15 个实验全部对齐）</li><li>App：下载管理集中列出导出的课件，点击选择打开方式；编辑资料合并修改密码；实验长图/分享合并到顶部栏，长图包含全部计算过程；常用工具精简为 平均值、拟合直线（带图）、单位换算；新增「支持一下作者吧~」；主页「哈小工」直达校园服务</li><li>管理员可以回复用户反馈，回复会送达用户的消息中心</li></ul></div><div class="log-item"><span class="log-date">2.2.0</span><ul><li>雨课堂作业可以在 App 里直接作答：逐题取题、选择/判断/填空作答，主观题支持拍照上传图片</li><li>考试支持在线作答与交卷：题目图片正常加载，页面可滑动，先保存后交卷，交卷结果明确反馈</li><li>修复作业题干/选项图片空白和加载慢：补齐图片 Referer，并发下载限流，失败可点击重试，不再静默空白</li><li>修复课件批量导出卡在「导出中」不动的问题：导出过程按页显示进度，单节失败不再拖死整批</li><li>课件导出到公共「下载」目录，文件管理器直接可见；批量分享支持一键打包 zip 发微信/QQ，导出提速（下载预取、解码瘦身）</li><li>评价可以点「有用」了：按有用数优先排序，收到点赞也会进消息提醒，消息页里可分别关闭回复/点赞提醒</li><li>评价列表给每位同学显示彩色首字头像；「我的」新增消息中心，有人回复你的评价会红点提醒</li><li>新增「使用说明与常见问题」：功能怎么用、常见问题先看这里，答不了的再去意见反馈</li><li>已交卷、已截止的考试自动从待办列表中隐藏，不再占位置</li><li>考试未开始时先提示开考时间，避免误入取卷失败</li></ul></div>
+<div class="log-item"><span class="log-date">2.1.0</span><ul><li>长江雨课堂二期：课程页新增底部「课程 / 作业」切换，考试和试卷的截止倒计时挪进「作业」页，越急的排越前</li><li>试卷可以在 App 里直接作答：题面清晰渲染，点选项作答、再点取消，多选题支持选多个</li><li>答题卡总览 50 题作答状态，点格子直接跳题；翻页不丢答案，重开试卷自动回填上次作答</li><li>课程页移除开发调试入口；交卷提交尚未经过真实提交验证，遇到问题请先在网页端确认成绩</li><li>新增管理员「数据看板」：每天有多少人打开 App、用户总量一目了然（App 启动时匿名计数，只记到天）</li></ul></div>
+<div class="log-item"><span class="log-date">2.0.0</span><ul><li>新增「长江雨课堂」入口：连上你的雨课堂账号，在 App 里直接看这学期所有课程</li><li>登录用的是雨课堂官方页面，验证码、扫码登录都正常走，App 不碰你的密码</li><li>课程页可以看课程名、授课老师、班级，一键跳浏览器继续学</li><li>课件、章节、作业截止提醒正在做，做好会单独发一版</li></ul></div>
+<div class="log-item"><span class="log-date">1.13.0</span><ul><li>「我的」页新增「编辑资料」：可以改昵称、换头像，改完用新昵称登录（密码不变）</li><li>「我的」页新增「退出登录」，换账号不用再卸载重装</li><li>同名昵称会被拒绝，不会出现两个人一个名字</li></ul></div>
+<div class="log-item"><span class="log-date">1.12.2</span><ul><li>重新推送 APP 上线公告：版本号递增，之前看过旧公告的同学会再看到一次</li><li>公告里补上 QQ 交流群 752600580</li></ul></div>
+<div class="log-item"><span class="log-date">1.12.1</span><ul><li>网页更新公告改为「APP 正式上线」提示，右上角一键下载安卓版</li></ul></div>
+<div class="log-item"><span class="log-date">1.12.0</span><ul><li>手机端导热系数：冷却过程的温度列表可以 + / − 增删（2–40 项），数量会记住，退出重进不丢</li><li>网页「App下载」修复：发布包里漏了 app.apk，点下载会 404，已补齐并随包发布</li><li>下载文件名从 1.2.2 对齐到当前版本号</li></ul></div>
+<div class="log-item"><span class="log-date">1.11.0</span><ul><li>手机端实验页新增「分享」按钮，可把结果长图直接分享给微信/QQ</li><li>手机端老师详情头图改为紫色、课程详情改为青色，与首页入口呼应</li><li>修正动力学图表单位（位移 cm、速度 cm/s、时间 ms）</li></ul></div>
+  <div class="log-item"><span class="log-date">1.10.0</span><ul><li>手机端成员管理补全：可重置密码、删除成员，列表显示注册编号（#00001）而非数据库 id</li><li>手机端补齐图表：弦长–共振频率、张力–共振频率、RC/RLC 相频、电表改装校正曲线、冷却曲线</li><li>手机端首页去掉品牌行与搜索框，标题放大加渐变</li><li>手机端评价页与「我的」统计上色；修复管理员权限判定（is_admin 类型不匹配导致整块功能隐藏）</li></ul></div>
+  <div class="log-item"><span class="log-date">1.5.0</span><ul><li>手机端补齐管理员能力：删评价、删老师、删课程、反馈箱、举报处理（之前因权限标记解析失败全部隐藏）</li><li>手机端实验列表按学科上色：工具绿、电磁橙、力学蓝、光学紫、热学红；首页两个入口分别用紫与青</li><li>手机端支持自定义头像；课本 PDF 改为应用内下载后选择打开方式</li><li>手机端修复：检查更新闪退（提示条崩溃）、工具分类排到最前、我的页统计补全</li><li>手机端补上杨氏模量「载荷-伸长」拟合图</li></ul></div>
+  <div class="log-item"><span class="log-date">1.2.2</span><ul><li>实验数据云端同步：登录后，网页和手机 App 里的实验输入数据自动互相同步——一边改，另一边打开就是最新的</li><li>同步细节：改动约 2 秒后自动上传；断网时先存本地，联网后自动补传；两边同时改过则按修改时间自动合并，不会互相覆盖丢数据</li><li>存档格式与手机端统一，旧存档自动兼容，已有数据不受影响</li></ul></div><div class="log-item"><span class="log-date">1.2.1</span><ul><li>主卡、可点卡片补上按压涟漪，点下去有反馈</li><li>「生成长图」按钮改为品牌蓝</li></ul></div>
+  <div class="log-item"><span class="log-date">1.2.0</span><ul><li>原生 App 界面按网页版重做：区块标题改品牌蓝 + 左侧竖条，结果数值改橙红，最终结果改红虚线框，过程折叠条改淡蓝，板书条改暖橙</li><li>「生成长图」改为先预览再保存，弹窗带 1dp 描边与 22dp 圆角，底部「关闭 / 保存到相册」</li><li>修复：首页主卡撑满整屏、二级页没有返回按钮、标题重复、二级页仍显示底栏、列表副标题露出 LaTeX 源码</li><li>修复：点「我的」崩溃（switchTab 递归 StackOverflow）；老师/课程评价分开后不再显示切换分段</li><li>版本号改为语义化 x.y.z：大功能 +1 首位，新内容 +1 中位，修 bug +1 末位</li></ul></div>
+  <div class="log-item"><span class="log-date">1.1.0</span><ul><li>课程页更好加课了：搜不到时可以直接点「添加『你搜的词』」，表单默认只露课程名，课时/分数构成/专业收进「更多信息」里</li><li>管理员可以批量导入课程：粘一段名单，一行一个，重名自动跳过（一次最多 300 门）</li><li>课程支持编辑：添加者本人或管理员可以改课程名、课时、分数构成、适用专业，不用删掉重加了</li><li>公式页在公式排完版之前显示「公式排版中，请稍候…」，不会再看到未排版的 LaTeX 原文；公式库加载失败时自动恢复显示</li><li>生成长图更稳：出图前会先等公式渲染完成；网速慢时会提示「正在等待公式渲染」，不会再出现图片里公式变成原始代码的情况</li><li>加载提速：实验平台首屏不再等 2.5 MB 脚本和整本板书图片，弱网下白屏时间从数秒降到 0.2 秒级，切页也更跟手（图片仍是原图，清晰度不变）</li><li>主页顶栏支持登录 / 注册：与两个评价页共用同一账号，登录后可改密码、退出，换个页面不用再登</li><li>课程评价页也支持管理员「成员管理」：重置密码、删除账号</li><li>新增「📚 课程评价」：课时、成绩构成、适用专业，支持按专业筛选</li><li>首页改版为「哈威工具箱」：大物实验平台 / 老师评价 / 课程评价 三个入口并列，视觉风格与实验平台统一</li><li>更新日志移到主页顶部栏；致谢名单放到主页底部</li><li>老师评价页：成员管理收进账号菜单（仅管理员可见）；「刷新」移到筛选栏，去掉「清空」</li></ul></div>
+<div class="log-item"><span class="log-date">1.0.0</span><ul><li>新增「⭐ 老师评价」系统：点进去即可给你喜欢的老师打分评价，也能供大家未来参考</li><li>支持 1–5 星评分、匿名写评价、在别人的评价下回复；每人每位老师一条，可随时修改</li><li>支持按名字搜索、按科目筛选，以及按评分 / 评价数 / 最新排序</li><li>可以自己添加老师，提交后立刻出现在列表</li><li>评价页新增：修改密码、意见反馈、举报；管理员可在后台删除内容、重置密码、管理成员</li><li>移动端排版优化：卡片单列、按钮自适应、输入框铺满屏宽</li><li>入口：顶部「⭐ 老师评价」按钮，以及红榜页的「✍️ 给老师写评价」</li></ul></div><div class="log-item"><span class="log-date">0.10.0</span><ul><li>新增「老师红榜」页面：顶部导航加入口，只列教师名录，不排名、不打分、不设负面评价；页内附《实验课表》PDF 下载（2026秋季-实验课表.pdf，17 页）</li><li>新增「声速的测定教室走法」：首页第一张卡片（黄色标识），H134 五步图文路线，致谢 @栋梁之才</li><li>刚体转动惯量重构：挂钩 / 圆盘 / 圆环 / 圆柱质量改为用户输入，与系统参数分开；空载与圆盘、圆环的塔轮半径统一为 20 / 25 mm 各 3 次；平行轴定理改为 2 个位置 × 3 次（5 / 20 / 20 g），改用 J 的相对误差判定，E &lt; 10 % 即通过</li><li>光栅补充相对不确定度 E_d、E_λ（U/d、U/λ × 100%）</li><li>导热系数冷却曲线改为逐行输入，可用 + / − 增删数据项，间隔仍为 20 s</li><li>Labview 图表纵坐标改为实测值，测量数据按扣除空载读数 F₀ 处理，g测 = 9.698 m/s²</li><li>修复全站公式渲染：部分 \times、\mathrm 因多写一层反斜杠显示成 &quot;times&quot;，共修正 21 处，并清理多余括号</li></ul></div><div class="log-item"><span class="log-date">0.9.0</span><ul><li>重新检查全部 16 个实验：切换、计算、图表、公式排版全部正常</li><li>修复光栅实验无法使用的问题（关联函数 grDeg 被误删，已恢复）</li><li>补全缺失的计算过程：密立根（平均电量 / 绝对误差 / 相对误差）、声速（A 类不确定度、时差法最小二乘）、弦振动（平均波速 / 理论波速 / 反算线密度）、Labview（最小二乘拟合）、电表改装（反算中值电阻）、光敏电阻（计算说明）、平均值计算器（N 与相对不确定度）</li><li>修正声速页「不确定度」展开块空白（元素 id 与脚本不一致）</li><li>新增默认数据版本号机制：改动内置数据后，旧存档自动作废，无需手动重置</li></ul></div>
+<div class="log-item"><span class="log-date">0.8.0</span><ul><li>声速实验改用实测数据（f = 35.530 kHz，12 个波腹 + 正反相各 6 点 + 6 组 x–t）</li><li>数据处理按实验要求重写：驻波法/相位比较法用逐差法求 λ 并给出 A 类不确定度，写出 v 的标准表达式</li><li>时差法补充最小二乘完整计算过程（Σt、Σx、Σt²、Σtx、Σx² → K、a、r）</li><li>声速页精简：删除第二张图片、系统参数栏与实验过程卡片，谐振频率改为自行填写</li></ul></div>
+<div class="log-item"><span class="log-date">0.7.0</span><ul><li>Labview 实验补充拉力测量数据表与两段程序截图（程序框图 / 前面板）</li><li>砝码质量改为 0 / 50 / 150 … 950 g，新增零点读数与「零点参与拟合」开关</li><li>表格调整为：砝码质量 → 测量数据 → 理论拉力（m·g）→ 实际拉力（拟合）</li></ul></div>
+<div class="log-item"><span class="log-date">0.6.0</span><ul><li>磁耦合实验按最新要求重做：频率 9 组、距离 9 组、中继位置 12 组，全部换为实测数据</li><li>DIY 部分改为「测电感 + 给定 10000 pF 算理论共振频率」，不再用匝数/半径推算</li></ul></div>
+<div class="log-item"><span class="log-date">0.5.0</span><ul><li>电表改装实验按实验数据表重做：加入数据表照片</li><li>欧姆表改为 21 列标度表（0 → 10⁴ Ω → ∞，指针位置取整）</li><li>新增 R₂理 = R_g/4、R_M理 = 1500 − R_g 的理论值显示</li></ul></div>
+<div class="log-item"><span class="log-date">0.4.0</span><ul><li>全部可计算实验加入默认数据（数据取自实验报告实物），打开即可看到完整示例</li><li>补齐所有实验的板书图片；弦振动、磁耦合暂无实验报告，仅提供板书与课本</li><li>惠斯通电桥改为 4 组测量（参考电阻 510 / 820 / 3000 / 51000 Ω）</li><li>修正 12 处数据笔误：声速 2 处、RLC 1 处、刚体转动惯量 9 处</li><li>手机端排版优化；新增本更新日志；搜索支持拼音与首字母</li><li>公式全部改为 LaTeX（MathJax）排版，分式与根号标准呈现</li></ul></div><div class="log-item"><span class="log-date">0.3.0</span><ul><li>每个实验可下载对应课本原文 PDF（共 15 份，按章节拆分）</li><li>新增「实用工具」：线性最小二乘拟合、不确定度传递、单位换算</li><li>新增异常数据检测提醒：数据明显不合理或结果异常时提示</li><li>新增进入时的更新提示弹窗（可「不再提醒」）</li></ul></div><div class="log-item"><span class="log-date">0.2.0</span><ul><li>图片压缩 76%（20.3 MB → 4.8 MB）并按需加载，首屏 3.2 s → 0.15 s</li><li>图表与导出依赖本地化，断网也能正常使用</li><li>支持链接分享当前实验、刷新保持、重新打开回到首页</li></ul></div><div class="log-item"><span class="log-date">0.1.0</span><ul><li>光敏电阻 / 光敏三极管页重做：6 张数据表 + 4 张曲线图</li><li>电表改装与校准页重做：4 张数据表 + 3 张图 + 欧姆表表盘刻度</li><li>平均值计算器升级：A/B 类不确定度合成、有效数字自动修约、一键复制</li><li>界面重构，输入数据自动保存在本地</li></ul></div>
+    </div>
+  </div>
+  <div id="me" class="page">
+    <h2 class="page-title">👤 我的 <button onclick="showPage('home')">← 返回首页</button></h2>
+    <div class="card me-head" id="meHead"></div>
+    <div class="tabs me-tabs" id="meTabs">
+      <button data-mt="reviews" class="on">我的评价</button>
+      <button data-mt="msg">消息</button>
+      <button data-mt="rank">贡献</button>
+      <button data-mt="title">称号</button>
+      <button data-mt="acct">账号</button>
+    </div>
+    <div class="me-pane" id="meReviews"></div>
+    <div class="me-pane" id="meMsg" hidden></div>
+    <div class="me-pane" id="meRank" hidden></div>
+    <div class="me-pane" id="meTitle" hidden></div>
+    <div class="me-pane" id="meAcct" hidden></div>
+  </div>
+  <div id="wish" class="page">
+    <h2 class="page-title">🎁 许愿盒 <button onclick="showPage('home')">← 返回首页</button></h2>
+    <div class="card" style="max-width:720px">
+      <p style="font-size:13.5px;color:#4a5568;line-height:1.9;margin-bottom:10px">想加什么功能、想改哪里，写下来就行。内容和反馈进同一个箱子，管理员能直接看到；回复后会出现在「我的 → 消息」里。</p>
+      <label style="margin-top:0">你的许愿</label>
+      <textarea id="wishBody" maxlength="490" rows="6" placeholder="比如：希望实验页能一键导出 Excel；或者老师列表能按姓氏首字母筛选…"></textarea>
+      <div class="err" id="wishErr"></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn" id="wishSubmit">提交许愿</button></div>
+      <div class="mini">最多 490 字；提交要登录，每人每小时最多 5 条。</div>
+    </div>
+  </div>
+  <div id="behavior" class="page">
+    <h2 class="page-title">📝 日常行为分 <button onclick="showPage('home')">← 返回首页</button></h2>
+    <div class="card beh-card" id="behSumCard"></div>
+    <div class="card beh-card" style="margin-top:14px">
+      <div class="beh-h">记一笔</div>
+      <div class="beh-grid">
+        <div><label style="margin-top:0">名称（选填）</label><input id="behName" maxlength="40" placeholder="比如：迎新志愿"></div>
+        <div><label style="margin-top:0">分数（必填）</label><input id="behScore" type="number" step="0.1" min="0" placeholder="比如：2"></div>
+        <div style="grid-column:1/-1"><label style="margin-top:0">备注（选填）</label><input id="behMemo" maxlength="120" placeholder="比如：院楼 302 搬桌椅两小时，辅导员签字"></div>
+      </div>
+      <div class="err" id="behErr"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="behAdd">添加记录</button></div>
+      <div class="mini">只记加分，填正数——日常行为分是只往上加的，扣分不在这里记。</div>
+    </div>
+    <div class="card beh-card" style="margin-top:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px">
+        <div class="beh-h" style="margin-bottom:0">明细</div>
+        <span class="mini" id="behCount" style="margin:0"></span>
+      </div>
+      <div id="behList"></div>
+    </div>
+    <div class="card beh-card" style="margin-top:14px">
+      <button class="btn" id="behClear" style="background:#fff5f5;color:#c53030;border:1px solid #fed7d7">清空全部记录</button>
+      <div class="mini">只存在这台设备上，不同步、不上传；换浏览器或清缓存就没了。清空只清这里，不影响账号任何数据。</div>
+    </div>
+    <div class="card beh-card" style="margin-top:14px">
+      <div class="beh-h">哈威日常行为分网站</div>
+      <p>学校官方的日常行为分查询入口。大部分社团集中在寒暑假及开学前后才统计加分，网页上的分数不一定实时，仅供参考。</p>
+      <p style="color:#b7791f;font-weight:bold;margin-top:6px">注意：请使用校园网打开</p>
+      <a class="btn" id="behOfficial" style="display:inline-block;text-decoration:none;margin-top:10px;background:#ebf8ff;color:var(--primary);border:1px solid #bee3f8" href="http://2ketang.hitwh.edu.cn/" target="_blank" rel="noopener">打开官方查分 ↗</a>
+    </div>
+  </div>
+</main>
+<div class="mask" id="updMask">
+  <div class="upd">
+    <h3>📢 公告<button class="upd-x" onclick="hideUpdate(false)" aria-label="关闭">✕</button></h3>
+    <div class="upd-body" id="updBody"></div>
+    <div class="upd-actions">
+      <button class="upd-ghost" onclick="hideUpdate(false)">知道了</button>
+      <button class="upd-main" onclick="hideUpdate(true)">不再提醒</button>
+    </div>
+  </div>
+</div>
+<!-- 登录 / 注册 -->
+<div class="mask" id="authMask">
+  <div class="modal">
+    <h3><span id="authTitle">登录</span><button class="x" id="authClose">✕</button></h3>
+    <div class="tabs">
+      <button id="tabLogin" class="on">登录</button>
+      <button id="tabReg">注册</button>
+    </div>
+
+    <div id="paneLogin">
+      <label>昵称</label>
+      <input id="liSid" autocomplete="username" placeholder="注册时填的昵称">
+      <label>密码</label>
+      <input id="liPwd" type="password" autocomplete="current-password" placeholder="至少 8 位">
+      <div class="err" id="liErr"></div>
+      <button class="btn" style="width:100%" id="btnLogin">登录</button>
+      <div class="mini">忘记密码找管理员重置，暂不支持自助找回。</div>
+    </div>
+
+    <div id="paneReg" hidden>
+      <label>昵称（登录用，也是大家看到的名字）</label>
+      <input id="rgNick" maxlength="16" placeholder="例如：匿名同学">
+      <label>密码</label>
+      <input id="rgPwd" type="password" autocomplete="new-password" placeholder="至少 8 位">
+      <div class="err" id="rgErr"></div>
+      <button class="btn" style="width:100%" id="btnReg">注册</button>
+      <div class="mini">注册后两个评价页都不用再登一次。昵称就是登录名，忘了找不回来。</div>
+    </div>
+  </div>
+</div>
+
+<!-- 修改密码 -->
+<div class="mask" id="pwdMask">
+  <div class="modal" style="max-width:380px">
+    <h3><span>修改密码</span><button class="x" id="pwdClose">✕</button></h3>
+    <label>原密码</label>
+    <input id="pwOld" type="password" autocomplete="current-password" placeholder="现在用的密码">
+    <label>新密码（至少 8 位）</label>
+    <input id="pwNew" type="password" autocomplete="new-password" placeholder="新密码">
+    <div class="err" id="pwErr"></div>
+    <button class="btn" style="width:100%" id="btnPwd">保存新密码</button>
+    <div class="mini">改完后其他设备上的登录会自动失效。</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<footer>
+  <div class="warning">⚠️ 本平台为纯公益开源项目，禁止任何形式的倒卖！</div>
+  <div class="contact">如有建议或反馈，请联系 QQ：3409926706</div>
+</footer>
+<script>
+/* state 必须最先初始化：直接打开 index.html#/me 时，下面的 renderAll() 会立刻 render('me') → enterMe()，
+   而 enterMe 第一句就读 state.me。放在文件后面会因为 var 提升成 undefined 直接抛错，整页脚本全废。 */
+var state = { me: null };
+
+var MODULES = [
+  { icon:'🔬', title:'大物实验平台', desc:'计算 · 拟合 · 课表',    href:'lab.html',  tag:'常用' },
+  { icon:'⭐', title:'老师评价',     desc:'匿名评分 · 真实体验',   href:'rate.html', tag:'选课' },
+  { icon:'📚', title:'课程评价',     desc:'课时 · 成绩构成 · 适用专业', href:'course.html', tag:'选课' },
+  { icon:'📁', title:'哈威文件空间', desc:'历年真题 · 课程笔记 · 校园文件', href:'https://hitwh.space', out:true, tag:'资料' },
+  { icon:'🧰', title:'哈小工',       desc:'校园事务的好帮手',     href:'https://haxiaogong.online', out:true, tag:'校园' },
+  { icon:'🎁', title:'许愿盒',       desc:'想加什么功能？说说看', page:'wish',     tag:'互动' },
+  { icon:'📝', title:'日常行为分',   desc:'综测加分随手记 · 只存本机', page:'behavior', tag:'工具' }
+];
+var CREDITS = ['季秋羽','路飞','千夏','_aso_',')','x','长空','栋梁之才','墩猫'];
+
+/* ===== 许愿盒 + 日常行为分（网页端与 App 对齐）=====
+   许愿：正文加前缀【许愿】走 /api/feedback，和 App 进同一个箱子，管理员端按前缀识别。
+   行为分：只写本机 localStorage，按账号分区，不登录也能用；不上传、不同步。 */
+var WISH_DRAFT = 'dw_wish_draft';
+var BEH_BASE = 'dw_behavior_v1';
+var WISH_MAX = 490;   /* 后端 500 字上限，留 4 字给【许愿】前缀 */
+
+/* 带动作按钮的提示：删除行为分后给一次「撤销」机会 */
+function toastAction(msg, label, fn) {
+  var el = $('toast');
+  el.textContent = msg;
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  b.style.cssText = 'margin-left:14px;background:none;border:none;color:#90cdf4;font-size:13.5px;font-weight:bold;text-decoration:underline;cursor:pointer;font-family:inherit';
+  b.onclick = function () {
+    el.classList.remove('show');
+    clearTimeout(el._t);
+    try { fn(); } catch (e) {}
+  };
+  el.appendChild(b);
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(function () { el.classList.remove('show'); }, 4000);
+}
+
+/* ---------- 许愿盒 ---------- */
+function enterWish() {
+  var ta = $('wishBody');
+  if (ta && !ta.value) { try { ta.value = localStorage.getItem(WISH_DRAFT) || ''; } catch (e) {} }
+  $('wishErr').textContent = token() ? '' : '许愿要登录：点提交会先弹登录框，写的内容留在草稿里，不会丢。';
+}
+function submitWish() {
+  var ta = $('wishBody'), err = $('wishErr');
+  if (!token()) { toast('先登录再许愿'); openAuth('login'); return; }
+  var text = (ta.value || '').trim();
+  if (!text) { err.textContent = '写点内容再提交'; return; }
+  if (text.length > WISH_MAX) { err.textContent = '最多 ' + WISH_MAX + ' 字，现在 ' + text.length + ' 字'; return; }
+  var btn = $('wishSubmit');
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = '提交中…';
+  err.textContent = '';
+  api('/api/feedback', { method: 'POST', body: { body: '【许愿】' + text } }).then(function (d) {
+    btn.disabled = false; btn.textContent = '提交许愿';
+    ta.value = '';
+    try { localStorage.removeItem(WISH_DRAFT); } catch (e) {}
+    toast((d && d.message) || '收到了，谢谢你的想法！');
+  }).catch(function (e) {
+    btn.disabled = false; btn.textContent = '提交许愿';
+    err.textContent = e.message || '提交失败，稍后再试';
+  });
+}
+(function bindWish() {
+  var ta = $('wishBody');
+  if (!ta) return;
+  ta.addEventListener('input', function () {
+    try { localStorage.setItem(WISH_DRAFT, ta.value); } catch (e) {}
+  });
+  $('wishSubmit').onclick = submitWish;
+})();
+
+/* ---------- 日常行为分 ---------- */
+function behKey() { return BEH_BASE + '@' + accountScope(); }
+/* 登录前记的几条，登录后第一次打开本页时搬到账号分区（只在新分区为空时搬） */
+function behMigrate() {
+  try {
+    var s = accountScope();
+    if (s === 'anon') return;
+    var key = BEH_BASE + '@' + s;
+    if (localStorage.getItem(key) !== null) return;
+    var anon = localStorage.getItem(BEH_BASE + '@anon');
+    if (anon !== null) { localStorage.setItem(key, anon); localStorage.removeItem(BEH_BASE + '@anon'); }
+  } catch (e) {}
+}
+function behRead() {
+  try {
+    var a = JSON.parse(localStorage.getItem(behKey()) || '[]');
+    if (!Array.isArray(a)) return [];
+    var out = [];
+    for (var i = 0; i < a.length; i++) {
+      var o = a[i] || {}, s = Number(o.s);
+      if (!isFinite(s)) continue;
+      out.push({ n: String(o.n || ''), s: s, m: String(o.m || ''), t: Number(o.t) || 0 });
+    }
+    return out;
+  } catch (e) { return []; }
+}
+function behWrite(a) { try { localStorage.setItem(behKey(), JSON.stringify(a)); } catch (e) {} }
+function behTotal(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i].s; return s; }
+/* 正数带 +、负数用长减号、零就是 0；去掉浮点尾巴 */
+function behFmt(v) {
+  var n = Math.round(Math.abs(v) * 100) / 100;
+  if (v > 0) return '+' + n;
+  if (v < 0) return '−' + n;
+  return '0';
+}
+function pad2(x) { return (x < 10 ? '0' : '') + x; }
+function behTime(t) {
+  if (!t) return '';
+  var d = new Date(t), now = new Date();
+  var hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  var a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  var b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var diff = Math.round((b - a) / 86400000);
+  if (diff === 0) return '今天 ' + hm;
+  if (diff === 1) return '昨天 ' + hm;
+  if (d.getFullYear() === now.getFullYear()) return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + hm;
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + hm;
+}
+function renderBehavior() {
+  if (!$('behSumCard')) return;
+  behMigrate();
+  var items = behRead(), total = behTotal(items), n = items.length;
+  var color = total > 0 ? '#2f855a' : (total < 0 ? '#c53030' : '#2d3748');
+  $('behSumCard').innerHTML =
+    '<div style="font-size:11.5px;color:#718096;font-weight:bold;letter-spacing:.4px">当前总分</div>' +
+    '<div style="display:flex;align-items:flex-end;gap:6px;margin-top:2px">' +
+    '<span class="beh-total" style="color:' + color + '">' + behFmt(total) + '</span>' +
+    '<span style="font-size:13px;color:#718096;padding-bottom:4px">分</span></div>' +
+    '<div class="mini" style="margin-top:4px">' + (n ? ('共 ' + n + ' 条记录') : '还没有记录，下面「记一笔」开始') + '</div>';
+  $('behCount').textContent = n ? (n + ' 条') : '';
+  $('behList').innerHTML = n ? items.map(function (it, i) {
+    return '<div class="beh-row">' +
+      '<div class="beh-main">' +
+      '<div class="beh-name"' + (it.n ? '' : ' style="color:#a0aec0"') + '>' + (it.n ? esc(it.n) : '未命名') + '</div>' +
+      (it.t ? '<div class="beh-time">' + behTime(it.t) + '</div>' : '') +
+      (it.m ? '<div class="beh-memo">' + esc(it.m) + '</div>' : '') +
+      '</div>' +
+      '<div class="beh-score" style="color:' + (it.s >= 0 ? '#2f855a' : '#c53030') + '">' + behFmt(it.s) + '</div>' +
+      '<button class="beh-del" type="button" data-behdel="' + i + '" title="删除这条">✕</button>' +
+      '</div>';
+  }).join('') : '<div class="me-empty">还没有记录。比如「迎新志愿 +2」，名称、备注不写也行。</div>';
+  Array.prototype.forEach.call($('behList').querySelectorAll('[data-behdel]'), function (b) {
+    b.onclick = function () { behDelete(Number(b.getAttribute('data-behdel'))); };
+  });
+}
+function behAdd() {
+  var nm = $('behName').value.trim();
+  var sc = $('behScore').value.trim();
+  var mm = $('behMemo').value.trim();
+  var err = $('behErr');
+  var val = Number(sc);
+  if (!sc || !isFinite(val)) { err.textContent = '分数必须填'; return; }
+  if (val <= 0) { err.textContent = '这里只记加分，填个正数'; return; }
+  var items = behRead();
+  items.unshift({ n: nm, s: Math.round(val * 100) / 100, m: mm, t: Date.now() });
+  behWrite(items);
+  $('behName').value = ''; $('behScore').value = ''; $('behMemo').value = '';
+  err.textContent = '';
+  renderBehavior();
+  toast('已记录 ' + behFmt(val) + ' 分');
+}
+function behDelete(i) {
+  var items = behRead();
+  if (!(i >= 0 && i < items.length)) return;
+  var back = items[i];
+  items.splice(i, 1);
+  behWrite(items);
+  renderBehavior();
+  toastAction('已删除 ' + behFmt(back.s) + ' 分', '撤销', function () {
+    var l = behRead();
+    l.splice(Math.min(i, l.length), 0, back);
+    behWrite(l);
+    renderBehavior();
+    toast('已恢复');
+  });
+}
+function behClearAll() {
+  if (!behRead().length) { toast('本来就没有记录'); return; }
+  if (!confirm('清空全部记录？\n这些加分记录都会删掉，删了找不回来。')) return;
+  behWrite([]);
+  renderBehavior();
+  toast('已清空');
+}
+(function bindBehavior() {
+  if (!$('behAdd')) return;
+  $('behAdd').onclick = behAdd;
+  $('behClear').onclick = behClearAll;
+  $('behScore').addEventListener('keydown', function (e) { if (e.key === 'Enter') behAdd(); });
+})();
+
+function render(id) {
+  var el = document.getElementById(id) || document.getElementById('home');
+  Array.prototype.forEach.call(document.querySelectorAll('.page'), function (p) {
+    p.classList.toggle('active', p === el);
+  });
+  window.scrollTo(0, 0);
+  if (id === 'me') enterMe();
+  if (id === 'behavior') renderBehavior();
+  if (id === 'wish') enterWish();
+}
+function hashPage() {
+  var m = (location.hash || '').match(/^#\/?([A-Za-z0-9_-]+)/);
+  return m ? m[1] : 'home';
+}
+function showPage(id) {
+  var h = '#/' + id;
+  if (location.hash !== h) { location.hash = h; } else { render(id); }
+}
+window.addEventListener('hashchange', function () { render(hashPage()); });
+
+(function renderAll() {
+  document.getElementById('grid').innerHTML = MODULES.map(function (m) {
+    var inner =
+      '<span class="ic">' + m.icon + '</span>' +
+      '<h2>' + m.title + '</h2>' +
+      '<p>' + m.desc + '</p>' +
+      (m.tag ? '<span class="tag">' + m.tag + '</span>' : '');
+    if (m.href) {
+      return '<a class="card" href="' + m.href + '"' +
+        (m.out ? ' target="_blank" rel="noopener"' : '') + '>' + inner + '</a>';
+    }
+    return '<button class="card card-btn" type="button" onclick="showPage(\'' + m.page + '\')">' + inner + '</button>';
+  }).join('');
+  document.getElementById('credits').innerHTML = CREDITS.map(function (n) {
+    return '<span class="credit-chip">' + n + '</span>';
+  }).join('');
+  /* 首屏渲染推迟到本轮脚本跑完：行为分/许愿要读 token 与账号分区，
+     这些常量在 MODULES 之后才定义，提前 render 会读到 undefined 的分区键 */
+  setTimeout(function () { render(hashPage()); }, 0);
+})();
+
+/* ===== 更新提示弹窗（改 DW_UPDATE.ver 即可让弹窗重新出现）===== */
+var DW_UPDATE = {
+  ver: '2.9.3',
+  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.9.3 更新</div>'
+        + '<div>称号系统开屏公告：首次打开 App 会弹一次，可直接前往「我的称号」，点「我已知晓」后不再显示</div>'
+        + '<div>「支持一下作者吧~」新增红色定制称号说明并更换赞赏码；「关于与致谢」底部赞赏说明同步更新</div>'
+        + '{{DL}}'
+        + '<div style="margin-top:10px;">QQ 交流群：<b style="color:#C05621;font-size:15px;">752600580</b></div>'
+  };
+/* ===== 下载入口按平台分发（2.6.7）=====
+   安卓：直接下 app.apk。
+   iOS：未签名 .ipa 在手机上装不了（点下载只是存进「文件」），所以那边指到
+        download.html，页内给了下载 + 四步 Sideloadly 教程，不误导成「一键安装」。
+   认不出平台（电脑、未知 UA）：两组都给，安卓在前。
+   iPadOS 13+ 默认发 Macintosh UA，UA 里没有 iPad，只能靠触摸点数补判。
+   ?view=ios / ?view=android 可强制预览某一端（电脑上核对文案用）。 */
+function dwPlatform() {
+  var q = (location.search || '').toLowerCase();
+  if (q.indexOf('view=ios') >= 0) return 'ios';
+  if (q.indexOf('view=android') >= 0) return 'android';
+  var ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return 'ios';
+  return 'other';
+}
+function dwDlHtml() {
+  var p = dwPlatform();
+  var base = 'display:inline-flex;align-items:center;gap:6px;border-radius:10px;'
+           + 'padding:9px 18px;text-decoration:none;font-weight:bold;';
+  var apk = '<a class="apk-btn" href="app.apk" download="哈威工具箱-' + DW_UPDATE.ver
+          + '.apk" style="' + base + 'background:#1A4E86;color:#fff;">⬇ 下载安卓版 App</a>';
+  var ios = '<a class="apk-btn" href="download.html" style="' + base
+          + 'background:#0B1220;color:#fff;">🍎 iOS 版：安装包 + 安装教程</a>';
+  var sub = '<div style="font-size:12.5px;color:#718096;margin-top:6px;">'
+          + 'iOS 是未签名包，要在电脑上用 Sideloadly 装（免费 Apple ID 即可，教程在页内）</div>';
+  if (p === 'ios') {
+    return '<div style="margin-top:10px;">' + ios + '</div>' + sub
+         + '<div style="margin-top:8px;">安卓手机：<a href="app.apk" download="哈威工具箱-'
+         + DW_UPDATE.ver + '.apk" style="color:#1A4E86;">直接下 apk</a></div>';
+  }
+  if (p === 'android') {
+    return '<div style="margin-top:10px;">' + apk + '</div>';
+  }
+  return '<div style="margin-top:10px;">' + apk + '</div>'
+       + '<div style="margin-top:8px;">' + ios + '</div>' + sub;
+}
+DW_UPDATE.body = DW_UPDATE.body.replace('{{DL}}', dwDlHtml());
+/* 顶栏那个「App下载」也按平台走：安卓仍是直接下，其它跳到下载页说明 */
+(function dlTopbar() {
+  try {
+    var p = dwPlatform();
+    if (p === 'android') return;
+    var a = document.querySelector('a.log-btn.apk-btn');
+    if (!a) return;
+    a.setAttribute('href', 'download.html');
+    a.removeAttribute('download');
+    a.setAttribute('title', p === 'ios' ? 'iOS 版安装方法' : '安卓 / iOS 下载');
+  } catch (e) {}
+})();
+/* 所有 apk 下载按钮的文件名跟随 DW_UPDATE.ver（防顶栏按钮写死旧版本号，2.3.1 发版踩过） */
+(function syncApkName() {
+  try {
+    var bs = document.querySelectorAll('a[download$=".apk"]');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('download', '哈威工具箱-' + DW_UPDATE.ver + '.apk');
+  } catch (e) {}
+})();
+/* 下载按钮（2.5.9 调过多轮，最终版）：
+   ① 微信内置浏览器拦住 .apk，点了没反应或提示停止访问；QQ / QQ 浏览器不拦，别误伤；
+   ② 部分平板浏览器不认 <a download>，也不认带查询串的地址——所以拼链接时保持纯 app.apk；
+   ③ 点了之后给一句「开始下载 …」，5 秒内如果页面没离开（没跳下载页、没进后台），
+      就当它没下起来，把直链和 QQ 群号直接摆出来，用户复制走系统浏览器就能下。 */
+(function fixApkLinks() {
+  var ua = navigator.userAgent || '';
+  var wechat = /MicroMessenger/i.test(ua);
+  var stick = null;   // 当前那条提示
+
+  function tip(msg, ms) {
+    if (stick && stick.parentNode) stick.parentNode.removeChild(stick);
+    var d = document.createElement('div');
+    d.textContent = msg;
+    d.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9999;' +
+      'max-width:86vw;background:rgba(26,78,134,.95);color:#fff;font-size:14px;line-height:1.6;' +
+      'padding:11px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+    document.body.appendChild(d);
+    stick = d;
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); if (stick === d) stick = null; },
+      ms || 5000);
+  }
+
+  function copyText(txt, btn) {
+    function copied() { if (btn) btn.textContent = '已复制'; }
+    function fallback() {
+      var done = false;
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        done = document.execCommand('copy');
+        ta.remove();
+      } catch (e) {}
+      if (btn) btn.textContent = done ? '已复制' : '长按地址复制';
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        // 真异步：权限被拒或页面不在安全上下文时会 reject，不能先喊“已复制”
+        navigator.clipboard.writeText(txt).then(copied, fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  }
+
+  // 没下起来时的兜底卡：直链 + QQ 群
+  function fallback() {
+    if (document.getElementById('apkFallback')) return;
+    var url = location.origin + '/app.apk';
+    var box = document.createElement('div');
+    box.id = 'apkFallback';
+    box.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;' +
+      'width:min(92vw,520px);background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.24);' +
+      'padding:16px 18px;font-size:14px;color:#2d3748;line-height:1.7';
+    box.innerHTML =
+      '<div style="font-weight:bold;color:#1A4E86;margin-bottom:6px">好像没开始下载</div>' +
+      '<div>复制下面这个地址，用系统浏览器打开就能下载：</div>' +
+      '<div id="apkUrl" style="margin:8px 0;padding:8px 10px;background:#f0f4f8;border-radius:8px;' +
+      'word-break:break-all;font-size:13px;color:#2b6cb0">' + url + '</div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
+      '<button id="apkCopy" style="flex:1;padding:9px 0;border:none;border-radius:9px;' +
+      'background:#1A4E86;color:#fff;font-size:14px">复制下载链接</button>' +
+      '<button id="apkClose" style="flex:0 0 88px;padding:9px 0;border:1px solid #cbd5e0;' +
+      'border-radius:9px;background:#fff;color:#4a5568;font-size:14px">知道了</button></div>' +
+      '<div style="border-top:1px dashed #e2e8f0;padding-top:10px">还是不行就进群拿安装包：' +
+      'QQ 群 <b id="apkQq" style="color:#C05621;font-size:15px">752600580</b>' +
+      '<button id="apkQqCopy" style="margin-left:8px;padding:4px 10px;border:1px solid #cbd5e0;' +
+      'border-radius:8px;background:#fff;color:#4a5568;font-size:12px">复制群号</button></div>';
+    document.body.appendChild(box);
+    var urlEl = document.getElementById('apkUrl');
+    urlEl.onclick = function () { copyText(url, null); };
+    document.getElementById('apkClose').onclick = function () { box.remove(); };
+    document.getElementById('apkCopy').onclick = function () { copyText(url, this); };
+    document.getElementById('apkQqCopy').onclick = function () { copyText('752600580', this); };
+  }
+
+  // 点完下载后盯 5 秒：页面隐藏 / 跳走 / 失焦都算「浏览器接管了」
+  var watching = false;
+  var isMobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  function watch() {
+    // 电脑浏览器直接下载不会隐藏/失焦，不能套用手机端的兜底判断
+    if (watching || !isMobileBrowser) return;
+    watching = true;
+    var took = false;
+    var timer = null;
+    function cleanup() {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', tookOver);
+      window.removeEventListener('blur', tookOver);
+      if (timer) { clearTimeout(timer); timer = null; }
+    }
+    function finish(ok) {
+      if (took) return;
+      took = ok;
+      cleanup();
+      watching = false;
+      if (!ok && !document.hidden) fallback();
+    }
+    function tookOver() { finish(true); }
+    function onVisibility() { if (document.hidden) tookOver(); }
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', tookOver);
+    window.addEventListener('blur', tookOver);
+    timer = setTimeout(function () { finish(false); }, 5000);
+  }
+
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href*="app.apk"]') : null;
+    if (!a) return;
+    try { a.setAttribute('href', 'app.apk'); } catch (err) {}
+    try { a.setAttribute('download', '哈威工具箱-' + DW_UPDATE.ver + '.apk'); } catch (err) {}
+    if (wechat) {
+      e.preventDefault();
+      alert('微信里不能直接下载安装包。\n\n请点右上角「···」→「在浏览器打开」，再点下载。');
+      return;
+    }
+    tip('开始下载 ' + DW_UPDATE.ver + ' 安装包…');
+    watch();
+  }, true);
+})();
+function hideUpdate(persist) {
+  document.getElementById('updMask').classList.remove('show');
+  if (persist) { try { localStorage.setItem('dw_update_seen', DW_UPDATE.ver); } catch (e) {} }
+}
+(function showUpdate() {
+  try { if (localStorage.getItem('dw_update_seen') === DW_UPDATE.ver) return; } catch (e) {}
+  var m = document.getElementById('updMask');
+  document.getElementById('updBody').innerHTML = DW_UPDATE.body;
+  m.addEventListener('click', function (e) { if (e.target === m) hideUpdate(false); });
+  setTimeout(function () { m.classList.add('show'); }, 600);
+})();
+
+/* ===== 登录 / 注册（与两个评价页共用同一个账号和 tr_token）===== */
+var API = 'https://teacher-rating-api.pages.dev';
+var TOKEN_KEY = 'tr_token';
+/* 账号分区：实验数据、同步元信息、消息已读位置共用同一个后缀函数。
+   后端每次登录发新 token，所以登录成功后要把旧键整体迁到新键再刷新。 */
+var DW_STATE_BASE = 'dw_platform_state_v1';
+var DW_META_BASE = 'dw_sync_meta_v1';
+var MSG_SEEN_BASE = 'tr_msg_seen';
+function accountScopeOf(t) {
+  t = t || '';
+  if (!t) return 'anon';
+  var h = 0;
+  for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  return 'u' + Math.abs(h).toString(36) + '_' + t.length;
+}
+function accountScope() { return accountScopeOf(token()); }
+function msgSeenKey() { return MSG_SEEN_BASE + '@' + accountScope(); }
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function token() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
+function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
+/* 登录前把旧账号（多为 anon）的本地实验文档整体搬到新键，并标脏等云端合并。
+   不覆盖新键已有内容；消息已读位置也一起搬，避免登录后红点全亮。 */
+function migrateAccountLocal(fromScope, toScope) {
+  if (!fromScope || !toScope || fromScope === toScope) return;
+  try {
+    var oldState = localStorage.getItem(DW_STATE_BASE + '@' + fromScope);
+    var newStateKey = DW_STATE_BASE + '@' + toScope;
+    var copiedState = false;
+    if (oldState && localStorage.getItem(newStateKey) === null) {
+      localStorage.setItem(newStateKey, oldState);
+      var dirty = {};
+      try {
+        var obj = JSON.parse(oldState);
+        for (var pid in obj) if (pid !== 'lastPage') dirty[pid] = Date.now();
+      } catch (e) {}
+      localStorage.setItem(DW_META_BASE + '@' + toScope, JSON.stringify({
+        lastSync: 0, dirty: dirty, clockOff: 0, clockPending: true
+      }));
+      copiedState = true;
+    }
+    var oldSeen = localStorage.getItem(MSG_SEEN_BASE + '@' + fromScope);
+    var newSeenKey = MSG_SEEN_BASE + '@' + toScope;
+    var copiedSeen = false;
+    if (oldSeen !== null && localStorage.getItem(newSeenKey) === null) {
+      localStorage.setItem(newSeenKey, oldSeen);
+      copiedSeen = true;
+    }
+    // 匿名数据搬进账号后删掉源键，避免下次登录另一个账号时把旧匿名数据又搬过去
+    if (fromScope === 'anon') {
+      if (copiedState) {
+        localStorage.removeItem(DW_STATE_BASE + '@' + fromScope);
+        localStorage.removeItem(DW_META_BASE + '@' + fromScope);
+      }
+      if (copiedSeen) localStorage.removeItem(MSG_SEEN_BASE + '@' + fromScope);
+    }
+  } catch (e) {}
+}
+/* 退出登录只清当前账号的实验文档与同步元信息，其他账号的分区不动。
+   消息已读位置保留：同一账号再登录时红点仍按上次读到的位置算。 */
+function clearAccountLocal(scope) {
+  if (!scope) return;
+  try {
+    localStorage.removeItem(DW_STATE_BASE + '@' + scope);
+    localStorage.removeItem(DW_META_BASE + '@' + scope);
+  } catch (e) {}
+}
+function seqTag(n, cls) {
+  if (n == null) return '';
+  var s = String(n);
+  while (s.length < 5) s = '0' + s;
+  return '<span class="' + (cls || 'seq') + '">#' + s + '</span>';
+}
+function toast(msg) {
+  var el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(function () { el.classList.remove('show'); }, 2600);
+}
+function api(path, opts) {
+  opts = opts || {};
+  var method = opts.method || 'GET';
+  var headers = {};
+  if (method !== 'GET' && method !== 'HEAD') headers['content-type'] = 'application/json';
+  if (token()) headers.authorization = 'Bearer ' + token();
+  return fetch(API.replace(/\/+$/, '') + path, {
+    method: method,
+    headers: headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (d) {
+      if (!r.ok) {
+        if (r.status === 401 && token()) {
+          setToken(''); state.me = null; clearMeCache(); renderUser();
+          toast('登录已过期，请重新登录');
+        }
+        throw new Error(d.message || ('请求失败（' + r.status + '）'));
+      }
+      return d;
+    });
+  });
+}
+
+function renderUser() {
+  var bar = $('userbar');
+  if (state.me) {
+    var st = state.me.status;
+    var badge = st === 'banned' ? '<span class="badge" style="background:#fed7d7;color:#742a2a">受限</span>' : '';
+    bar.innerHTML = '<div class="uwrap">' +
+      '<button class="nick" id="btnUserMenu" title="点开菜单">' +
+      esc(state.me.nickname) + seqTag(state.me.seq, 'seq-light') +
+      '<span class="mdot" id="mdot" hidden></span>' +
+      '<span style="opacity:.65;margin-left:2px">▾</span></button>' + badge +
+      '<div class="usermenu" id="userMenu" hidden>' +
+      '<button data-menu="msg">🔔 消息<span id="menuMsgCnt"></span></button>' +
+      '<button data-menu="me">👤 我的</button>' +
+      '<button data-menu="pwd">修改密码</button>' +
+      '<button data-menu="logout" class="danger">退出登录</button>' +
+      '</div></div>';
+    $('btnUserMenu').onclick = function (ev) {
+      ev.stopPropagation();
+      var mn = $('userMenu');
+      mn.hidden = !mn.hidden;
+    };
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-menu]'), function (b) {
+      b.onclick = function () {
+        $('userMenu').hidden = true;
+        var what = b.getAttribute('data-menu');
+        if (what === 'msg') { meTab = 'msg'; showPage('me'); return; }
+        if (what === 'me') { showPage('me'); return; }
+        if (what === 'pwd') { openPwd(); return; }
+        api('/api/auth/logout', { method: 'POST' }).catch(function () {});
+        clearAccountLocal(accountScope());
+        setToken(''); state.me = null; clearMeCache();
+        renderUser(); toast('已退出');
+        if (hashPage() === 'me') render('me');
+      };
+    });
+    updateMsgBadge();
+  } else {
+    bar.innerHTML = '<button class="log-btn" id="btnOpenAuth">登录 / 注册</button>';
+    $('btnOpenAuth').onclick = function () { openAuth('login'); };
+  }
+}
+
+/* 2.5.0：网页访问统计。登录状态下打开页面记一次，服务端按人/天/平台去重 */
+function dwPing() {
+  try {
+    if (!token()) return;
+    if (sessionStorage.getItem('tr_pinged')) return;
+    sessionStorage.setItem('tr_pinged', '1');
+    fetch(API + '/api/stats/ping', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+      body: JSON.stringify({ platform: 'web' })
+    }).catch(function () {});
+  } catch (e) {}
+}
+
+function loadMe() {
+  if (!token()) { state.me = null; renderUser(); updateDot(); return Promise.resolve(); }
+  return api('/api/me').then(function (d) {
+    state.me = d.user; renderUser();
+    if (d.reviews) meCache.reviews = d.reviews;
+    if (d.course_reviews) meCache.course_reviews = d.course_reviews;
+    meCache.at = Date.now();
+    updateDot();
+    dwPing();
+    // 直接打开 #/me 时，页面先按「未登录」画了一遍；登录态到手后补画一次
+    if (hashPage() === 'me') enterMe();
+    return d;
+  }).catch(function () {
+    // 只有真掉登录（401 时 api() 已经把 token 清掉）才画成未登录；
+    // 弱网、超时、后端抽风一律保留上次的用户信息，别让人以为被踢了
+    if (!token()) state.me = null;
+    renderUser(); updateDot();
+  });
+}
+
+function openAuth(which) {
+  $('authMask').classList.add('show');
+  $('liErr').textContent = '';
+  $('rgErr').textContent = '';
+  switchTab(which === 'reg' ? 'reg' : 'login');
+}
+function closeAuth() { $('authMask').classList.remove('show'); }
+
+function switchTab(which) {
+  var isLogin = which !== 'reg';
+  $('tabLogin').classList.toggle('on', isLogin);
+  $('tabReg').classList.toggle('on', !isLogin);
+  $('paneLogin').hidden = !isLogin;
+  $('paneReg').hidden = isLogin;
+  $('authTitle').textContent = isLogin ? '登录' : '注册';
+}
+
+function doLogin() {
+  var name = $('liSid').value.trim(), pwd = $('liPwd').value;
+  if (!name || !pwd) { $('liErr').textContent = '昵称和密码都要填'; return; }
+  var btn = $('btnLogin');
+  btn.disabled = true;
+  api('/api/auth/login', { method: 'POST', body: { nickname: name, password: pwd } }).then(function (d) {
+    // 后端每次登录都发新 token，账号分区键会跟着变：先把旧键的数据搬过去再刷新
+    var oldScope = accountScope();
+    migrateAccountLocal(oldScope, accountScopeOf(d.token));
+    setToken(d.token);
+    location.reload();
+  }).catch(function (e) {
+    btn.disabled = false;
+    $('liErr').textContent = e.message;
+  });
+}
+
+function doRegister() {
+  var payload = { nickname: $('rgNick').value.trim(), password: $('rgPwd').value };
+  if (!payload.nickname || !payload.password) { $('rgErr').textContent = '昵称和密码都要填'; return; }
+  var btn = $('btnReg');
+  btn.disabled = true;
+  api('/api/auth/register', { method: 'POST', body: payload }).then(function (d) {
+    var oldScope = accountScope();
+    migrateAccountLocal(oldScope, accountScopeOf(d.token));
+    setToken(d.token);
+    location.reload();
+  }).catch(function (e) {
+    btn.disabled = false;
+    $('rgErr').textContent = e.message;
+  });
+}
+
+function openPwd() {
+  $('pwErr').textContent = '';
+  $('pwOld').value = '';
+  $('pwNew').value = '';
+  $('pwdMask').classList.add('show');
+}
+
+function submitPwd() {
+  var oldPw = $('pwOld').value, newPw = $('pwNew').value;
+  if (!oldPw || !newPw) { $('pwErr').textContent = '原密码和新密码都要填'; return; }
+  if (newPw.length < 8) { $('pwErr').textContent = '新密码至少 8 位'; return; }
+  var b = $('btnPwd');
+  b.disabled = true;
+  api('/api/me/password', { method: 'POST', body: { old: oldPw, new: newPw } })
+    .then(function (d) {
+      var oldScope = accountScope();
+      migrateAccountLocal(oldScope, accountScopeOf(d.token));
+      setToken(d.token);
+      $('pwdMask').classList.remove('show');
+      $('pwOld').value = '';
+      $('pwNew').value = '';
+      $('pwErr').textContent = '';
+      toast('密码已修改');
+    })
+    .catch(function (e) { $('pwErr').textContent = e.message; })
+    .then(function () { b.disabled = false; });
+}
+
+/* ===== 我的页（2.5.0）：评价（老师/课程）、消息、贡献、账号 ===== */
+var meCache = { reviews: [], course_reviews: [], items: null, contrib: null, contribMonth: null, rank: null, rankBoard: 'total', at: 0, itemsAt: 0, notifyP: null, badgeN: null, badgeAt: 0, badgeP: null };
+// 换账号/退出时清空，否则 60 秒缓存期内可能把上一个人的评价画给下一个人
+function clearMeCache() {
+  meCache.reviews = []; meCache.course_reviews = []; meCache.items = null;
+  meCache.contrib = null; meCache.contribMonth = null; meCache.rank = null; meCache.rankBoard = 'total';
+  meCache.at = 0; meCache.itemsAt = 0; meCache.notifyP = null;
+  meCache.badgeN = null; meCache.badgeAt = 0; meCache.badgeP = null;
+}
+// 从别的页后退回来（bfcache）时，缓存可能已经旧了，直接作废
+window.addEventListener('pageshow', function (e) { if (e.persisted) { meCache.at = 0; meCache.itemsAt = 0; } });
+var meTab = 'reviews';
+var mySeg = 't';
+/* 老版本只有一个全局 tr_msg_seen：第一次访问时迁到当前账号，然后删掉全局键 */
+function migrateLegacyMsgSeen() {
+  try {
+    var old = localStorage.getItem(MSG_SEEN_BASE);
+    if (old === null) return;
+    var key = msgSeenKey();
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, old);
+    localStorage.removeItem(MSG_SEEN_BASE);
+  } catch (e) {}
+}
+
+function fmtDay(ms) {
+  if (!ms) return '';
+  var d = new Date(ms);
+  function p(n) { return n < 10 ? '0' + n : '' + n; }
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function fmtWhen(ms) {
+  if (!ms) return '';
+  var diff = Date.now() - ms;
+  if (diff < 0) diff = 0;
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+  if (diff < 2592000000) return Math.floor(diff / 86400000) + ' 天前';
+  return fmtDay(ms);
+}
+function stars(n) {
+  var s = '';
+  for (var i = 1; i <= 5; i++) s += '<span style="color:' + (i <= (n || 0) ? '#dd6b20' : '#cbd5e0') + '">★</span>';
+  return s;
+}
+function clip(s, n) {
+  s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  return s.length > n ? s.slice(0, n) + '…' : s;
+}
+function msgSeen() {
+  migrateLegacyMsgSeen();
+  try { return Number(localStorage.getItem(msgSeenKey()) || 0) || 0; } catch (e) { return 0; }
+}
+function countUnread(items, seen) {
+  var n = 0;
+  for (var i = 0; i < items.length; i++) if ((items[i].created_at || 0) > seen) n++;
+  return n;
+}
+function renderMeHead() {
+  var el = $('meHead');
+  if (!state.me) {
+    el.innerHTML = '<div class="ava">?</div><div><div class="me-name">还没有登录</div>' +
+      '<div class="me-sub">登录后可以看自己的评价、消息和贡献值</div></div>';
+    return;
+  }
+  var me = state.me;
+  var avVer = Number(me.avatar_ver) || 0;
+  el.innerHTML = '<div class="ava">' + esc((me.nickname || '?').slice(0, 1)) +
+    (avVer > 0 && me.id ? '<img src="' + API + '/api/avatar/' + me.id + '?v=' + avVer +
+      '" alt="" onerror="this.parentNode.removeChild(this)">' : '') + '</div>' +
+    '<div><div class="me-name">' + esc(me.nickname) + seqTag(me.seq) + '</div>' +
+    '<div class="me-sub">' + (me.is_admin ? '管理员 · ' : '') +
+    (me.status === 'banned' ? '账号受限' : '已登录') + '</div></div>';
+}
+function switchMeTab(tab) {
+  meTab = tab || 'reviews';
+  Array.prototype.forEach.call($('meTabs').querySelectorAll('[data-mt]'), function (b) {
+    b.classList.toggle('on', b.getAttribute('data-mt') === meTab);
+  });
+  var map = { reviews: 'meReviews', msg: 'meMsg', rank: 'meRank', title: 'meTitle', acct: 'meAcct' };
+  Object.keys(map).forEach(function (k) { $(map[k]).hidden = (k !== meTab); });
+}
+function enterMe() {
+  renderMeHead();
+  switchMeTab(meTab);
+  if (!state.me) {
+    var tip = '<div class="me-empty">登录后就能看到这里。<br><br>' +
+      '<button class="log-btn" style="color:#2b6cb0;border-color:#90cdf4;background:#ebf8ff">登录 / 注册</button></div>';
+    $('meReviews').innerHTML = tip;
+    $('meMsg').innerHTML = tip;
+    $('meRank').innerHTML = tip;
+    $('meTitle').innerHTML = tip;
+    $('meAcct').innerHTML = tip;
+    Array.prototype.forEach.call(document.querySelectorAll('#me .log-btn'), function (b) {
+      b.onclick = function () { openAuth('login'); };
+    });
+    return;
+  }
+  refreshMe(meTab);
+}
+function refreshMe(tab) {
+  if (!state.me) return;
+  if (tab === 'reviews') {
+    // loadMe() 刚拉过就先用缓存画，别一进「我的」再要一遍 /api/me（缓存 60 秒内直接用）
+    if (meCache.at && Date.now() - meCache.at < 60000) { renderMyReviews(); return; }
+    $('meReviews').innerHTML = '<div class="me-empty">加载中…</div>';
+    api('/api/me').then(function (d) {
+      meCache.reviews = d.reviews || [];
+      meCache.course_reviews = d.course_reviews || [];
+      meCache.at = Date.now();
+      renderMyReviews();
+    }).catch(function (e) {
+      $('meReviews').innerHTML = '<div class="me-empty">' + esc(e.message) + '</div>';
+    });
+  } else if (tab === 'msg') {
+    // 先用上次消息秒开，再强制拉一次，别让新消息被 60 秒缓存挡住
+    if (meCache.items) renderMsg();
+    else $('meMsg').innerHTML = '<div class="me-empty">加载中…</div>';
+    loadNotifications().then(function () {
+      renderMsg();
+      markMsgRead();
+    }).catch(function (e) {
+      if (!meCache.items) $('meMsg').innerHTML = '<div class="me-empty">' + esc(e.message) + '</div>';
+    });
+  } else if (tab === 'rank') {
+    $('meRank').innerHTML = '<div class="me-empty">加载中…</div>';
+    Promise.all([api('/api/contribution'), api('/api/contribution/rank?board=' + (meCache.rankBoard || 'total'))]).then(function (r) {
+      meCache.contrib = (r[0] && r[0].contribution) || {};
+      meCache.contribMonth = (r[0] && r[0].month) || {};
+      meCache.rank = r[1] || {};
+      renderRank();
+    }).catch(function (e) {
+      $('meRank').innerHTML = '<div class="me-empty">' + esc(e.message) + '</div>';
+    });
+  } else if (tab === 'title') {
+    loadTitleCenter();
+  } else {
+    renderAcct();
+  }
+}
+function renderMyReviews() {
+  var rs = meCache.reviews || [], cs = meCache.course_reviews || [];
+  var seg = '<div class="seg">' +
+    '<button data-ms="t" class="' + (mySeg === 't' ? 'on' : '') + '">老师评价（' + rs.length + '）</button>' +
+    '<button data-ms="c" class="' + (mySeg === 'c' ? 'on' : '') + '">课程评价（' + cs.length + '）</button></div>';
+  var list;
+  if (mySeg === 't') {
+    list = rs.length ? rs.map(function (r) {
+      return '<div class="row" data-go="rate.html?t=' + r.teacher_id + (r.id ? '&r=' + r.id : '') + '">' +
+        '<div class="rt"><b style="color:#2b6cb0">' + esc(r.teacher_name) + '</b> ' + stars(r.rating) + '</div>' +
+        '<div style="font-size:13px;color:#4a5568;margin-top:6px">' + (r.body ? esc(clip(r.body, 80)) : '<i>只打了分，没写文字</i>') + '</div>' +
+        '<div class="rm"><span>更新于 ' + fmtDay(r.updated_at) + '</span>' +
+        (r.status !== 'approved' ? '<span class="badge">' + (r.status === 'pending' ? '待审核' : '未通过') + '</span>' : '') + '</div></div>';
+    }).join('') : '<div class="me-empty">还没写过老师评价<br><br><a href="rate.html" style="color:#3182ce">去老师评价看看 →</a></div>';
+  } else {
+    list = cs.length ? cs.map(function (r) {
+      return '<div class="row" data-go="course.html?c=' + r.course_id + (r.id ? '&r=' + r.id : '') + '">' +
+        '<div class="rt"><b style="color:#2b6cb0">' + esc(r.course_name) + '</b> ' + stars(r.rating) + '</div>' +
+        '<div style="font-size:13px;color:#4a5568;margin-top:6px">' + (r.body ? esc(clip(r.body, 80)) : '<i>只打了分，没写文字</i>') + '</div>' +
+        '<div class="rm"><span>更新于 ' + fmtDay(r.updated_at) + '</span>' +
+        (r.status !== 'approved' ? '<span class="badge">' + (r.status === 'pending' ? '待审核' : '未通过') + '</span>' : '') + '</div></div>';
+    }).join('') : '<div class="me-empty">还没写过课程评价<br><br><a href="course.html" style="color:#3182ce">去课程评价看看 →</a></div>';
+  }
+  $('meReviews').innerHTML = seg + list;
+  Array.prototype.forEach.call($('meReviews').querySelectorAll('[data-ms]'), function (b) {
+    b.onclick = function () { mySeg = b.getAttribute('data-ms'); renderMyReviews(); };
+  });
+  Array.prototype.forEach.call($('meReviews').querySelectorAll('[data-go]'), function (r) {
+    r.onclick = function () { location.href = r.getAttribute('data-go'); };
+  });
+}
+function renderMsg() {
+  var items = meCache.items || [];
+  var seen = msgSeen();
+  var unread = countUnread(items, seen);
+  var cap = items.length >= 100 ? '（仅显示最近 100 条）' : '';
+  var head = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">' +
+    '<div class="me-sub" style="margin:0">共 ' + items.length + ' 条 · 未读 ' + unread + ' 条' + cap + '</div>' +
+    (unread ? '<button class="log-btn" id="btnReadAll" style="color:#2b6cb0;border-color:#90cdf4;background:#ebf8ff">全部已读</button>' : '') +
+    '</div>';
+  if (!items.length) {
+    $('meMsg').innerHTML = head + '<div class="me-empty">还没有新消息<br><br>别人回复或点赞你的评价、管理员回复你的反馈和举报、收到兑换券，都会出现在这里</div>';
+    return;
+  }
+  var rows = items.map(function (it) {
+    var isReply = it.src === 't' || it.src === 'c';
+    var isLike = it.src === 'lt' || it.src === 'lc';
+    var isReport = it.src === 'rr';
+    var isTicket = it.src === 'tk';
+    var label = isTicket ? ('发给你 ' + (it.amount || 0) + ' 张兑换券')
+      : (isReport ? '回复了你的举报' : (isReply ? '回复了你的评价' : (isLike ? '赞了你的评价' : '回复了你的反馈')));
+    var who = isTicket ? '哈威工具箱' : ((isReply || isLike) ? (it.nickname || '有人') : '管理员');
+    var go = '';
+    if (isTicket) go = 'title';
+    if (isReply || isLike) {
+      if (it.teacher_id) go = 'rate.html?t=' + it.teacher_id + (it.review_id ? '&r=' + it.review_id : '');
+      else if (it.course_id) go = 'course.html?c=' + it.course_id + (it.review_id ? '&r=' + it.review_id : '');
+    }
+    return '<div class="row' + (go ? '' : ' static') + '"' + (go ? ' data-go="' + go + '"' : '') + '>' +
+      ((it.created_at || 0) > seen ? '<span class="dot"></span>' : '') +
+      '<div class="rt"><b>' + esc(who) + '</b> ' + label + (it.place ? ' · <span style="color:#718096">' + esc(it.place) + '</span>' : '') + '</div>' +
+      '<div style="font-size:13px;color:#4a5568;margin-top:6px">' + esc(clip(it.body || it.review_body || '', 70)) + '</div>' +
+      (it.src === 'rr' ? '<div class="mini" style="margin-top:4px">你举报的理由：' + esc(clip(it.review_body || '', 40)) + '</div>' : '') +
+      (it.src === 'tk' ? '<div class="mini" style="margin-top:4px">点击查看「我的 → 称号」</div>' : '') +
+      '<div class="rm"><span>' + fmtWhen(it.created_at) + '</span></div></div>';
+  }).join('');
+  $('meMsg').innerHTML = head + rows;
+  Array.prototype.forEach.call($('meMsg').querySelectorAll('[data-go]'), function (r) {
+    r.onclick = function () {
+      var go = r.getAttribute('data-go');
+      if (go === 'title') {
+        meTab = 'title';
+        switchMeTab('title');
+        refreshMe('title');
+      } else {
+        location.href = go;
+      }
+    };
+  });
+  var ra = $('btnReadAll');
+  if (ra) ra.onclick = function () { markMsgRead(); renderMsg(); };
+}
+function markMsgRead() {
+  var items = meCache.items || [];
+  var max = 0;
+  for (var i = 0; i < items.length; i++) max = Math.max(max, items[i].created_at || 0);
+  try { localStorage.setItem(msgSeenKey(), String(max || Date.now())); } catch (e) {}
+  meCache.badgeN = 0;
+  meCache.badgeAt = Date.now();
+  updateMsgBadge();
+}
+function updateMsgBadge() {
+  var el = $('menuMsgCnt');
+  var d = $('mdot');
+  if (!state.me) {
+    if (el) el.textContent = '';
+    if (d) d.hidden = true;
+    return;
+  }
+  var n = meCache.badgeN;
+  if (n == null) n = countUnread(meCache.items || [], msgSeen());
+  if (el) el.textContent = n ? '（' + n + '）' : '';
+  if (d) d.hidden = !n;
+}
+function updateDot() {
+  var d = $('mdot');
+  if (!state.me || !token()) { if (d) d.hidden = true; return Promise.resolve(); }
+  if (meCache.badgeP) return meCache.badgeP;
+  var tk = token();
+  var since = msgSeen();
+  var p = api('/api/badge?since=' + since).then(function (r) {
+    if (meCache.badgeP === p) meCache.badgeP = null;
+    if (token() !== tk || !state.me || msgSeen() !== since) return;
+    var n = r && r.notif ? ((Number(r.notif.reply) || 0) +
+      (Number(r.notif.like) || 0) + (Number(r.notif.ticket) || 0)) : 0;
+    meCache.badgeN = n;
+    meCache.badgeAt = Date.now();
+    updateMsgBadge();
+    return n;
+  }).catch(function () {
+    if (meCache.badgeP === p) meCache.badgeP = null;
+  });
+  meCache.badgeP = p;
+  return p;
+}
+// 通知只保留一个在途请求：loadMe 触发的 updateDot 和「消息」栏如果同时要，就共用这一次
+function loadNotifications() {
+  if (meCache.notifyP) return meCache.notifyP;
+  var p = api('/api/notifications').then(function (r) {
+    meCache.items = r.items || [];
+    meCache.itemsAt = Date.now();
+    var n = countUnread(meCache.items, msgSeen());
+    meCache.badgeN = n;
+    meCache.badgeAt = Date.now();
+    updateMsgBadge();
+    if (meCache.notifyP === p) meCache.notifyP = null;
+    return meCache.items;
+  }).catch(function (e) {
+    if (meCache.notifyP === p) meCache.notifyP = null;
+    throw e;
+  });
+  meCache.notifyP = p;
+  return p;
+}
+function stat(v, k) { return '<div class="stat"><b>' + (v == null ? '0' : v) + '</b><span>' + k + '</span></div>'; }
+var AV_COLORS = ['#6B46C1', '#2C7A7B', '#C05621', '#2B6CB0', '#B83280', '#38A169', '#D69E2E', '#4A5568'];
+function avatarColor(n) {
+  var h = 0;
+  for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) | 0;
+  return AV_COLORS[Math.abs(h) % AV_COLORS.length];
+}
+/* 榜单/成员行里的小头像：服务端有图就盖上去，没设过是彩色首字（和评价列表同一套色板） */
+function avSmall(u) {
+  var n = String((u && u.nickname) || '匿').trim() || '匿';
+  var ver = Number(u && u.avatar_ver) || 0;
+  var uid = Number(u && u.id) || 0;
+  return '<span class="ava sm" style="background:' + avatarColor(n) + '">' + esc(n.charAt(0)) +
+    (ver > 0 && uid ? '<img src="' + API + '/api/avatar/' + uid + '?v=' + ver +
+      '" alt="" loading="lazy" onerror="this.parentNode.removeChild(this)">' : '') + '</span>';
+}
+function titleChip(u) {
+  if (!u || !u.title) return '';
+  var from = u.title_color_from || '#2B6CB0';
+  var to = u.title_color_to || '#1A4E86';
+  var color = u.title_text_color || '#FFFFFF';
+  return '<span class="title-chip" style="background:linear-gradient(90deg,' + from + ',' + to + ');color:' + color + '">' +
+    (u.title_icon ? esc(u.title_icon) + ' ' : '') + esc(u.title) + '</span>';
+}
+function titleChipFrom(t) {
+  if (!t || !t.name) return '';
+  return '<span class="title-chip" style="background:linear-gradient(90deg,' + (t.color_from || '#2B6CB0') + ',' + (t.color_to || '#1A4E86') + ');color:' + (t.text_color || '#FFFFFF') + '">' +
+    (t.icon ? esc(t.icon) + ' ' : '') + esc(t.name) + '</span>';
+}
+function titleModeLabel(t) {
+  if (t.mode === 'exclusive') return '专属 · 管理员发放';
+  if (t.mode === 'rank') {
+    return (t.board === 'month' ? '月榜' : '总榜') + ' · 第 ' + t.rank_min +
+      (t.rank_min === t.rank_max ? '' : '–' + t.rank_max) + ' 名';
+  }
+  return '兑换券兑换（1 张）';
+}
+function titleExpiryText(t) {
+  if (!t.expires_at) return '';
+  var d = new Date(t.expires_at);
+  return ' · 有效至 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+}
+var titleFilter = 'all';
+var titleData = null;
+function titleStateInfo(t) {
+  if (t.status !== 'active') return { text: '已停用', on: false };
+  if (t.equipped) return { text: '佩戴中', on: true };
+  if (t.owned) return { text: '已拥有', on: true };
+  return { text: '未解锁', on: false };
+}
+function titleTileChip(t, owned) {
+  var from = owned ? (t.color_from || '#2B6CB0') : '#A0AEC0';
+  var to = owned ? (t.color_to || '#1A4E86') : '#718096';
+  var color = owned ? (t.text_color || '#FFFFFF') : '#F7FAFC';
+  var name = (t.icon ? esc(t.icon) + ' ' : '') + esc(t.name || '');
+  return '<span class="tt-chip" style="background:linear-gradient(90deg,' + from + ',' + to + ');color:' + color + '">' + name + '</span>';
+}
+function titleTileHtml(t) {
+  var st = titleStateInfo(t);
+  return '<button type="button" class="ttile' + (t.owned ? '' : ' locked') + '" data-title-open="' + t.id + '">' +
+    titleTileChip(t, t.owned) + '<span class="tt-state' + (st.on ? ' on' : '') + '">' + st.text + '</span></button>';
+}
+function ensureTitleSheet() {
+  if ($('titleSheetMask')) return;
+  var wrap = document.createElement('div');
+  wrap.className = 'tsheet-mask';
+  wrap.id = 'titleSheetMask';
+  wrap.innerHTML = '<div class="tsheet" id="titleSheet"></div>';
+  document.body.appendChild(wrap);
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) closeTitleSheet(); });
+}
+function closeTitleSheet() {
+  var m = $('titleSheetMask');
+  if (m) m.classList.remove('show');
+  document.body.style.overflow = '';
+}
+function openTitleSheet(id) {
+  var ts = (titleData && titleData.titles) || [];
+  var t = null;
+  for (var i = 0; i < ts.length; i++) { if (Number(ts[i].id) === Number(id)) { t = ts[i]; break; } }
+  if (!t) return;
+  ensureTitleSheet();
+  var tickets = (titleData && titleData.tickets) || 0;
+  var st = titleStateInfo(t);
+  var meta = titleModeLabel(t) + (t.owned ? titleExpiryText(t) : '');
+  if (!t.owned && t.mode === 'redeem') meta += ' · 当前兑换券 ' + tickets + ' 张';
+  var action = '';
+  if (t.owned) {
+    action = '<div class="tsheet-actions"><button class="btn" data-title-action="' + (t.equipped ? 'unequip' : 'equip') +
+      '" data-id="' + t.id + '">' + (t.equipped ? '卸下' : '佩戴') + '</button></div>';
+  } else if (t.can_redeem && t.status === 'active') {
+    var no = tickets < 1;
+    action = '<div class="tsheet-actions"><button class="btn" data-title-action="redeem" data-id="' + t.id + '"' +
+      (no ? ' disabled style="opacity:.5"' : '') + '>解锁（消耗 1 张兑换券）</button></div>' +
+      (no ? '<div class="mini" style="color:#c53030">兑换券不足，还差 1 张。</div>' : '');
+  } else {
+    var hint;
+    if (t.mode === 'exclusive') hint = '专属称号由管理员发放给个人，不能用兑换券解锁。';
+    else if (t.mode === 'rank') hint = '贡献榜称号按榜单自动发放与收回，不能用兑换券解锁。';
+    else if (t.status !== 'active') hint = '这个称号已停用，暂时不能获得。';
+    else hint = '这个称号暂时不能获得。';
+    action = '<div class="mini">' + esc(hint) + '</div>';
+  }
+  var stateStyle = st.text === '已停用' ? ' style="background:#fed7d7;color:#742a2a"' : '';
+  $('titleSheet').innerHTML =
+    '<div class="tsheet-head">' + titleChipFrom(t) + '<span class="badge"' + stateStyle + '>' + st.text + '</span>' +
+      '<button class="x" data-title-close="1" aria-label="关闭">×</button></div>' +
+    (t.description ? '<div class="mini" style="color:#4a5568">' + esc(t.description) + '</div>' : '') +
+    '<div class="mini">' + esc(meta) + '</div>' + action;
+  $('titleSheetMask').classList.add('show');
+  document.body.style.overflow = 'hidden';
+  var close = $('titleSheet').querySelector('[data-title-close]');
+  if (close) close.onclick = closeTitleSheet;
+  var ab = $('titleSheet').querySelector('[data-title-action]');
+  if (ab) {
+    ab.onclick = function () {
+      var act = ab.getAttribute('data-title-action');
+      var tid = Number(ab.getAttribute('data-id'));
+      if (act === 'redeem' && !confirm('用 1 张兑换券解锁「' + (t.name || '') + '」？解锁后永久拥有，不会自动佩戴。')) return;
+      ab.disabled = true;
+      if (act === 'equip' || act === 'unequip') {
+        api('/api/me/title', { method: 'POST', body: { title_id: act === 'unequip' ? 0 : tid } })
+          .then(function () { toast(act === 'unequip' ? '已卸下' : '已佩戴'); closeTitleSheet(); loadTitleCenter(); })
+          .catch(function (e) { ab.disabled = false; toast(e.message); });
+      } else {
+        api('/api/titles/' + tid + '/redeem', { method: 'POST' })
+          .then(function () { toast('解锁成功'); closeTitleSheet(); loadTitleCenter(); })
+          .catch(function (e) { ab.disabled = false; toast(e.message); });
+      }
+    };
+  }
+}
+function loadTitleCenter() {
+  $('meTitle').innerHTML = '<div class="me-empty">加载中…</div>';
+  api('/api/titles').then(renderTitleCenter).catch(function (e) {
+    $('meTitle').innerHTML = '<div class="me-empty">' + esc(e.message) + '</div>';
+  });
+}
+function renderTitleCenter(d) {
+  titleData = d;
+  closeTitleSheet();
+  var ts = (d && d.titles) || [];
+  var tickets = (d && d.tickets) || 0;
+  var head = '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+    '<div><b style="font-size:15px">🎫 我的兑换券</b><div class="mini">可通过反馈建议或管理员发放获得；1 张兑换券解锁 1 个称号。</div></div>' +
+    '<div style="font-size:26px;font-weight:800;color:#2b6cb0">' + tickets +
+    '<span style="font-size:13px;color:#718096"> 张</span></div></div>';
+  var filters = [['all', '全部'], ['unowned', '未拥有'], ['owned', '已拥有']];
+  var filterHtml = '<div class="seg">' + filters.map(function (f) {
+    return '<button data-title-filter="' + f[0] + '" class="' + (titleFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>';
+  }).join('') + '</div>';
+  var filtered = ts.filter(function (t) {
+    if (titleFilter === 'unowned') return !t.owned;
+    if (titleFilter === 'owned') return !!t.owned;
+    return true;
+  });
+  var body = filtered.length ? '<div class="tgrid">' + filtered.map(titleTileHtml).join('') + '</div>' :
+    '<div class="me-empty">' + (ts.length ? '这个筛选下没有称号' : '还没有称号，等管理员添加吧') + '</div>';
+  $('meTitle').innerHTML = head + (ts.length ? filterHtml : '') + body;
+  var box = $('meTitle');
+  Array.prototype.forEach.call(box.querySelectorAll('[data-title-filter]'), function (b) {
+    b.onclick = function () {
+      titleFilter = b.getAttribute('data-title-filter');
+      renderTitleCenter(titleData);
+    };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-title-open]'), function (b) {
+    b.onclick = function () { openTitleSheet(Number(b.getAttribute('data-title-open'))); };
+  });
+}
+function renderRank() {
+  var board = meCache.rankBoard || 'total';
+  var c = meCache.contrib || {};
+  var cm = meCache.contribMonth || {};
+  var list = (meCache.rank && meCache.rank.list) || [];
+  var seg = '<div class="seg">' +
+    '<button data-rb="total" class="' + (board === 'total' ? 'on' : '') + '">总榜</button>' +
+    '<button data-rb="month" class="' + (board === 'month' ? 'on' : '') + '">月榜</button></div>';
+  var head = board === 'month'
+    ? '<div class="stat-grid">' +
+      stat(cm.score, '本周期贡献') + stat(cm.login_days, '登录分') + stat(cm.reviews, '评价') +
+      stat(cm.adds, '添加词条') + stat(cm.bonus, '奖励分') + '</div>'
+    : '<div class="stat-grid">' +
+      stat(c.score, '贡献值') + stat(c.days, '加入天数') + stat(c.reviews, '评价') +
+      stat(c.adds, '添加词条') + stat(c.bonus, '奖励分') + '</div>';
+  var rows = list.length ? list.map(function (r, i) {
+    var mine = state.me && r.id === state.me.id;
+    var meta = board === 'month'
+      ? '登录 ' + (r.login_days || 0) + ' 天 · 评价 ' + (r.reviews || 0) +
+        ' · 添加 ' + (r.adds || 0) + ' · 奖励 ' + (r.bonus || 0)
+      : '评价 ' + (r.reviews || 0) + ' · 添加 ' + (r.adds || 0) + ' · 奖励 ' + (r.bonus || 0);
+    return '<div class="row static"><div class="rt"><span class="rank-no' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</span>' +
+      avSmall(r) + '<b>' + esc(r.nickname) + '</b>' + titleChip(r) + (mine ? ' <span class="badge">我</span>' : '') +
+      '<span style="float:right;color:#dd6b20;font-weight:bold">' + (r.score || 0) + '</span></div>' +
+      '<div class="rm"><span>' + meta + '</span></div></div>';
+  }).join('') : '<div class="me-empty">' + (board === 'month' ? '本周期还没有人上榜' : '榜单还没生成') + '</div>';
+  var up = (meCache.rank && meCache.rank.updated_at)
+    ? '<div class="mini">' + (board === 'month' ? '月榜每天更新，每月 16 日清零。' : '总榜每天更新。') +
+      '上次更新：' + fmtDay(meCache.rank.updated_at) + '</div>' : '';
+  var hint = board === 'month'
+    ? '<div class="mini">本周期只统计新增贡献：登录每天 1 分（每月最多 15 分）+ 评价×1.5 + 添加老师/课程×1 + 奖励分。</div>'
+    : '<div class="mini">总榜 = 加入天数×1 + 有效评价×1.5 + 添加老师/课程×1 + 奖励分。</div>';
+  $('meRank').innerHTML = seg + head +
+    '<h3 style="font-size:15px;color:#2b6cb0;margin:16px 0 10px">' +
+    (board === 'month' ? '🌙 月榜（本周期前 10）' : '🏆 总榜（前 10）') + '</h3>' + rows + up + hint;
+  Array.prototype.forEach.call($('meRank').querySelectorAll('[data-rb]'), function (b) {
+    b.onclick = function () {
+      var nb = b.getAttribute('data-rb');
+      if (nb === board) return;
+      meCache.rankBoard = nb;
+      $('meRank').innerHTML = '<div class="me-empty">加载中…</div>';
+      api('/api/contribution/rank?board=' + nb).then(function (r) {
+        meCache.rank = r || {};
+        renderRank();
+      }).catch(function (e) {
+        $('meRank').innerHTML = '<div class="me-empty">' + esc(e.message) + '</div>';
+      });
+    };
+  });
+}
+function renderAcct() {
+  var me = state.me;
+  if (!me) return;
+  $('meAcct').innerHTML =
+    '<div class="row static"><div class="rt"><b>昵称</b><span style="float:right">' + esc(me.nickname) + '</span></div></div>' +
+    '<div class="row static"><div class="rt"><b>注册编号</b><span style="float:right">' + seqTag(me.seq) + '</span></div></div>' +
+    '<div class="row static"><div class="rt"><b>身份</b><span style="float:right">' + (me.is_admin ? '管理员' : '普通成员') + '</span></div></div>' +
+    '<div style="display:flex;gap:10px;margin-top:14px">' +
+    '<button class="btn" style="flex:1" id="mePwd">修改密码</button>' +
+    '<button class="btn" style="flex:1;background:#e2e8f0;color:#c53030" id="meLogout">退出登录</button></div>' +
+    '<div class="mini">昵称就是登录名，改名后要用新昵称登录。</div>';
+  $('mePwd').onclick = openPwd;
+  $('meLogout').onclick = function () {
+    if (!confirm('确定退出登录？')) return;
+    api('/api/auth/logout', { method: 'POST' }).catch(function () {});
+    clearAccountLocal(accountScope());
+    setToken(''); state.me = null; clearMeCache(); renderUser(); enterMe(); toast('已退出');
+  };
+}
+
+Array.prototype.forEach.call($('meTabs').querySelectorAll('[data-mt]'), function (b) {
+  b.onclick = function () {
+    var t = b.getAttribute('data-mt');
+    meTab = t;
+    switchMeTab(t);
+    if (!state.me) { enterMe(); return; }
+    refreshMe(t);
+  };
+});
+
+$('tabLogin').onclick = function () { switchTab('login'); };
+$('tabReg').onclick = function () { switchTab('reg'); };
+$('authClose').onclick = closeAuth;
+$('btnLogin').onclick = doLogin;
+$('btnReg').onclick = doRegister;
+$('pwdClose').onclick = function () { $('pwdMask').classList.remove('show'); };
+$('btnPwd').onclick = submitPwd;
+$('liPwd').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+$('rgPwd').addEventListener('keydown', function (e) { if (e.key === 'Enter') doRegister(); });
+$('authMask').addEventListener('click', function (e) { if (e.target === $('authMask')) closeAuth(); });
+$('pwdMask').addEventListener('click', function (e) { if (e.target === $('pwdMask')) $('pwdMask').classList.remove('show'); });
+document.addEventListener('click', function (e) {
+  var mn = $('userMenu');
+  if (mn && !mn.hidden && !mn.contains(e.target)) mn.hidden = true;
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { closeAuth(); $('pwdMask').classList.remove('show'); }
+});
+
+renderUser();
+loadMe().then(function () {
+  // token 校验完再补画一次当前页：401 被清 token 时，行为分要回到本机匿名分区
+  var p = hashPage();
+  if (p === 'behavior') renderBehavior();
+  if (p === 'wish') enterWish();
+});
+setInterval(function () {
+  if (!document.hidden && state.me && token()) updateDot();
+}, 20000);
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && state.me && token()) updateDot();
+});
+/* 另一个标签页登录/退出时，别继续显示上一个账号的缓存 */
+window.addEventListener('storage', function (e) { if (!e || e.key === TOKEN_KEY) location.reload(); });
+</script>
+</body>
+</html>

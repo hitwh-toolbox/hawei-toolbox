@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1A4E86">
+<title>下载 App · 哈威工具箱</title>
+<style>
+  :root{
+    --brand:#1A4E86; --brand-2:#2b6cb0; --ink:#12212f; --sub:#4a5b6b;
+    --hint:#7d8b99; --bg:#f0f4f8; --card:#ffffff; --line:#e2e8f0;
+    --ok:#2f855a; --warn:#b7791f; --danger:#c53030;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    line-height:1.65;-webkit-text-size-adjust:100%}
+  header{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:10px;
+    padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)}
+  header a{color:var(--brand);text-decoration:none;font-size:22px;line-height:1}
+  header b{font-size:16px}
+  main{max-width:720px;margin:0 auto;padding:16px 16px 56px}
+  h1{font-size:20px;margin:0 0 6px}
+  .lead{color:var(--sub);font-size:13.5px;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+  .card h2{font-size:16px;margin:0 0 4px}
+  .meta{font-size:12.5px;color:var(--hint);margin:2px 0 12px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:11px 18px;border-radius:11px;
+    text-decoration:none;font-weight:700;font-size:14.5px;color:#fff;background:var(--brand)}
+  .btn.dark{background:#0b1220}
+  .btn.line{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  .btn.sm{padding:8px 14px;font-size:13px}
+  .note{border-radius:11px;padding:12px 14px;font-size:13px;margin:12px 0 0}
+  .note.red{background:#fff5f5;border:1px solid #fed7d7;color:#742a2a}
+  .note.blue{background:#ebf4ff;border:1px solid #c3dafe;color:#2a4365}
+  .note.amber{background:#fffaf0;border:1px solid #feebc8;color:#744210}
+  ol.steps{padding-left:22px;margin:10px 0 0}
+  ol.steps li{margin:0 0 14px;font-size:14px}
+  ol.steps li b{color:var(--brand)}
+  ol.steps li span{display:block;color:var(--hint);font-size:12.5px;margin-top:2px}
+  figure{margin:10px 0 0}
+  figure img{width:100%;display:block;border:1px solid var(--line);border-radius:10px;background:#fafcff}
+  figure figcaption{font-size:12px;color:var(--hint);margin-top:6px;text-align:center}
+  details{border-top:1px solid var(--line);padding:10px 0 0;margin-top:10px}
+  details summary{cursor:pointer;font-size:13.5px;color:var(--brand);font-weight:600}
+  details p,details ul{font-size:13px;color:var(--sub);margin:8px 0 0}
+  .switch{margin:18px 0 0;text-align:center;font-size:13px;color:var(--hint)}
+  .switch a{color:var(--brand);font-weight:600;text-decoration:none}
+  .badge{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;background:#edf2f7;color:var(--sub);margin-left:6px;vertical-align:middle}
+  code{background:#edf2f7;border-radius:5px;padding:1px 5px;font-size:12.5px}
+  footer{text-align:center;font-size:12px;color:var(--hint);margin-top:22px}
+  .wxbar{display:none;background:#fffaf0;border-bottom:1px solid #feebc8;color:#744210;
+    padding:10px 16px;font-size:13px;line-height:1.55}
+  .wxbar b{color:#9c4221}
+  .hintline{font-size:12.5px;color:var(--hint);margin:10px 0 0}
+  .btn.is-copied{background:#2f855a;border-color:#2f855a;color:#fff}
+</style>
+</head>
+<body>
+<header><a href="./" title="返回首页">←</a><b>下载 App</b></header>
+<div class="wxbar" id="wxbar">
+  微信里点下载通常没反应（微信会拦安装包）。请点右上角 <b>···</b> → <b>在浏览器打开</b>，或在电脑上打开本页。
+</div>
+<main>
+
+  <h1>哈威工具箱 · 客户端下载</h1>
+  <p class="lead">安卓直接装；iOS 是未签名包，需要一台电脑配合安装（免费 Apple ID 就能签）。</p>
+
+  <!-- ===== iOS ===== -->
+  <section class="card" id="ios">
+    <h2>iOS 版<span class="badge">未签名</span></h2>
+    <p class="meta">版本 1.10.0（build 12） · 6.4 MB · 需要 iOS 17 或更高 · 包名 dev.hitwh.toolbox.ios</p>
+    <div class="row">
+      <a class="btn dark" href="app-ios.ipa" download="哈威工具箱-iOS-1.10.0-未签名.ipa">⬇ 下载 iOS 安装包（.ipa）</a>
+      <button class="btn line sm" id="copyLink" type="button">🔗 复制链接，到电脑上打开</button>
+    </div>
+    <p class="hintline">最省事的做法：在<b>电脑</b>浏览器打开本页，直接把 ipa 下到电脑上，省去手机传文件。</p>
+    <div class="note red">
+      <b>在手机上点下载，只是把文件存进「文件」App，点开它会提示无法安装。</b>
+      这是苹果的规则：没上架 App Store、也没用付费证书签名的包，必须用电脑签名后装进去。
+      跟着下面的四步做就行，全程免费。
+    </div>
+  </section>
+
+  <!-- ===== 教程 ===== -->
+  <section class="card">
+    <h2>iOS 安装教程（Windows 电脑）</h2>
+    <p class="meta">Mac 也能用 Sideloadly，步骤一样；截图是按 Windows 拍的。</p>
+
+    <ol class="steps">
+      <li><b>第 1 步：装三个软件</b>
+        <span>在电脑上打开 sideloadly.io，按官网提示先把 iTunes、iCloud（桌面版）和 Sideloadly 装上。官网会拦你：Microsoft Store 版的 iTunes 不行，必须是官网下的 exe。</span>
+        <figure>
+          <img src="images/ios/step1.png" alt="sideloadly 官网安装前提示" loading="lazy">
+          <figcaption>官网的「安装前」提示：iTunes 与 iCloud 要装官网版</figcaption>
+        </figure>
+        <figure>
+          <img src="images/ios/step2.png" alt="三个安装包的下载记录" loading="lazy">
+          <figcaption>要下的就是这三个：iTunes64Setup、iCloudSetup、SideloadlySetup64</figcaption>
+        </figure>
+      </li>
+      <li><b>第 2 步：重启电脑，先打开 iTunes 登一次 Apple ID</b>
+        <span>不先登一次，电脑认不到手机。登完可以关掉 iTunes。</span>
+      </li>
+      <li><b>第 3 步：数据线连手机，把 .ipa 拖进 Sideloadly</b>
+        <span>手机上要弹「信任此电脑」，点信任并输入锁屏密码。把下载好的 .ipa 拖到 Sideloadly 左边的大图标上，下面的 <code>iDevice</code> 能选到你的 iPhone，再点 <code>Start</code>。</span>
+        <figure>
+          <img src="images/ios/step3.jpeg" alt="Sideloadly 已识别设备并拖入 ipa" loading="lazy">
+          <figcaption>设备被认到、ipa 已拖入，点 Start</figcaption>
+        </figure>
+      </li>
+      <li><b>第 4 步：填 Apple ID，收验证码</b>
+        <span>弹窗里填 Apple ID 和密码（只发给 Apple 服务器，不会传到别处），然后手机会收到 6 位验证码，填进去就开始装。</span>
+        <figure>
+          <img src="images/ios/step4.jpeg" alt="Sideloadly 的 Apple ID 验证弹窗" loading="lazy">
+          <figcaption>这步不支持 App 专用密码，要用账号本身的主密码</figcaption>
+        </figure>
+      </li>
+    </ol>
+
+    <div class="note amber">
+      <b>免费 Apple ID 签的 App 只有 7 天有效期。</b>
+      到期后打开会闪退，重新走一次第 3、4 步即可（不用重新下载 ipa）。
+      想要长期用，得用付费开发者账号，或者 7 天到期就续一次。
+    </div>
+
+    <details>
+      <summary>Sideloadly 认不到 iPhone / 一直转圈怎么办</summary>
+      <p>按这个顺序查（这也是最常见的失败原因）：</p>
+      <ul>
+        <li>解锁手机、<b>重新插一次数据线</b>，手机上点「信任此电脑」。换根能传数据的线——能充电不代表能传数据。</li>
+        <li>先用 iTunes（或 Mac 的「访达」）看能不能认到手机。这里都认不到，就不是 Sideloadly 的问题。</li>
+        <li>如果只有 Sideloadly 认不到：完全退出重开；确认 iTunes / iCloud 是<b>官网下载版</b>，不是 Microsoft Store 版，必要时重装并重启电脑。</li>
+      </ul>
+      <figure>
+        <img src="images/ios/step5.png" alt="Sideloadly 识别不到设备的排查" loading="lazy">
+        <figcaption>按这三条查，九成都能解决</figcaption>
+      </figure>
+    </details>
+
+    <details>
+      <summary>装完点开提示「未受信任的开发者」</summary>
+      <p>去 <code>设置 → 通用 → VPN 与设备管理</code>，找到你的 Apple ID 那一项，点「信任」。再打开 App 就行。</p>
+    </details>
+
+    <details>
+      <summary>在微信里点下载没反应</summary>
+      <p>微信内置浏览器会拦安装包。点右上角「···」→「在浏览器打开」，或者复制本页地址到 Safari。</p>
+    </details>
+
+    <details>
+      <summary>关于小组件</summary>
+      <p>这个包里带了桌面小组件（CampusWidget）。免费 Apple ID 签名对扩展有时会报错，<b>如果报「描述文件不支持」</b>，先只签主 App 用着。这条我们还没在真机上验过。</p>
+    </details>
+  </section>
+
+  <!-- ===== 安卓 ===== -->
+  <section class="card" id="android">
+    <h2>安卓版</h2>
+    <p class="meta">版本 2.9.3 · 6.7 MB · 需要 Android 5.0 或更高</p>
+    <div class="row">
+      <a class="btn" href="app.apk" download="哈威工具箱-2.9.3.apk">⬇ 下载安卓安装包（.apk）</a>
+    </div>
+    <div class="note blue">
+      手机点开下载后如果提示「未知来源」，在安装页允许一次即可。微信里打不开的话，同样点右上角「···」→「在浏览器打开」。
+    </div>
+  </section>
+
+  <p class="switch">
+    用错了页面？<a href="./">回首页</a> · <a href="lab.html">直接进实验平台</a>
+  </p>
+  <footer>哈威工具箱 · 个人项目，与学校官方无关</footer>
+</main>
+<script>
+/* 按平台把对应卡片提到最前面：iOS 进来的先看 iOS，安卓进来的先看安卓。
+   ?view=ios / ?view=android 可强制预览（方便在电脑上核对两端文案）。 */
+(function () {
+  var q = (location.search || '').toLowerCase();
+  var ua = navigator.userAgent || '';
+  var p = q.indexOf('view=ios') >= 0 ? 'ios'
+        : q.indexOf('view=android') >= 0 ? 'android'
+        : /iPhone|iPad|iPod/i.test(ua) ? 'ios'
+        : /Android/i.test(ua) ? 'android'
+        : (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'ios'
+        : 'other';
+  if (p === 'android') {
+    // 挪到导语之后（不能插在 h1 前面，否则一进来先看见一张卡，没有标题）
+    var a = document.getElementById('android'), lead = document.querySelector('main .lead');
+    if (a && lead && lead.parentNode) lead.parentNode.insertBefore(a, lead.nextSibling);
+  }
+  /* 微信内置浏览器会拦 .apk / .ipa：先在顶部把话说清楚，别让人点半天没反应 */
+  if (/MicroMessenger/i.test(ua)) {
+    var bar = document.getElementById('wxbar');
+    if (bar) bar.style.display = 'block';
+  }
+})();
+
+/* 复制本页地址：给 iOS 用户一个「拿到电脑上打开」的捷径（手机下 ipa 还得再传一次） */
+(function () {
+  var b = document.getElementById('copyLink');
+  if (!b) return;
+  b.addEventListener('click', function () {
+    var url = location.origin + location.pathname;
+    function done() {
+      b.classList.add('is-copied');
+      var old = b.textContent;
+      b.textContent = '✓ 已复制';
+      setTimeout(function () { b.textContent = old; b.classList.remove('is-copied'); }, 2000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, fallback);
+    } else { fallback(); }
+    function fallback() {
+      try { window.prompt('复制这个地址，在电脑浏览器打开：', url); } catch (e) {}
+    }
+  });
+})();
+</script>
+</body>
+</html>

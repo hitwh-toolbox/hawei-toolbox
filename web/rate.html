@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><link rel="icon" type="image/png" href="images/icon192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="theme-color" content="#2b6cb0"><link rel="preconnect" href="https://teacher-rating-api.pages.dev" crossorigin>
+<title>老师评价 · 大物实验平台</title>
+<meta name="description" content="大物实验老师评价：五星评分、匿名评价、真实选课参考。">
+<meta property="og:title" content="⭐ 老师评价 · 大物实验平台">
+<meta property="og:description" content="给老师打个分，看看大家的真实评价，选课前心里有个底。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jumaoqaq.pages.dev/rate">
+<meta name="twitter:card" content="summary">
+<style>
+:root{--bg:#f0f4f8;--card:#fff;--text:#2d3748;--primary:#2b6cb0;--accent:#3182ce;--border:#e2e8f0;--muted:#718096;--ok:#38a169;--warn:#dd6b20;--bad:#c53030}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{background:var(--primary);color:#fff;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:50;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+header h1{font-size:18px;font-weight:600}
+.back{color:rgba(255,255,255,.9);text-decoration:none;font-size:13px;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:5px 12px;white-space:nowrap}
+.back:hover{background:rgba(255,255,255,.15)}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+.note{font-size:13px;color:var(--muted);line-height:1.8;background:#fff;border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:8px;padding:12px 14px;margin-bottom:16px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.tcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;cursor:pointer;transition:.18s;display:flex;flex-direction:column;gap:6px}
+.tcard:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(43,108,176,.12);border-color:#bee3f8}
+.tcard h3{font-size:16px;color:var(--primary)}
+.tcard .sub{font-size:12px;color:var(--muted)}
+.tcard .rec{font-size:13px;color:var(--ok);font-weight:600}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px}
+.rev{padding:14px 0;border-bottom:1px dashed var(--border)}
+.rev:last-child{border-bottom:none}
+.rev .who{font-size:13px;color:var(--primary);font-weight:600}
+/* 2.5.9 头像：设过的显示图，没设的还是彩色首字 */
+.av{position:relative;width:32px;height:32px;border-radius:50%;flex:0 0 32px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;overflow:hidden;line-height:1}
+.av img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.av.sm{width:20px;height:20px;flex-basis:20px;font-size:11px}
+.rev .when{font-size:11px;color:var(--muted);margin-left:8px}
+.rev p{margin-top:6px;font-size:14px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.stars{color:#ed8936;letter-spacing:1px;font-size:15px}
+.stars .off{color:#cbd5e0}
+.stars .half{background:linear-gradient(90deg,#ed8936 50%,#cbd5e0 50%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.avgbig{font-size:30px;font-weight:700;color:var(--primary);line-height:1}
+.avgbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.avgbox .sub{font-size:13px;color:var(--muted)}
+/* 2.6.0 一个老师多个科目 */
+.subjrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 14px}
+.subjchip{display:inline-flex;align-items:center;gap:5px;background:#f7fafc;border:1px solid var(--border);color:#4a5568;border-radius:14px;padding:3px 10px;font-size:12px}
+.subjchip button{background:none;color:#a0aec0;font-size:12px;line-height:1;padding:0 0 0 1px}
+.subjchip button:hover{color:#c53030}
+.addsubj{background:#ebf8ff;border:1px dashed #90cdf4;color:#2b6cb0;border-radius:14px;padding:3px 10px;font-size:12px;font-weight:600}
+.addsubj:hover{background:#bee3f8}
+.revtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.revbody{margin-top:6px}
+.replies{margin:10px 0 0 12px;padding-left:12px;border-left:2px solid var(--border)}
+.reply{padding:8px 0;border-bottom:1px dashed var(--border);font-size:13px}
+.reply:last-child{border-bottom:none}
+.reply p{margin-top:4px;white-space:pre-wrap;word-break:break-word;color:#4a5568}
+.del{margin-left:auto;background:none;color:#c53030;font-size:12px;padding:2px 8px;border-radius:6px}
+.del:hover{background:#fed7d7}
+.replybox{display:flex;gap:6px;margin-top:10px}
+.replybox input{font-size:13px;padding:7px 10px}
+.pick{display:flex;gap:4px;align-items:center;margin:4px 0 6px}
+.pick span{font-size:30px;cursor:pointer;color:#cbd5e0;transition:.12s;line-height:1;user-select:none}
+.pick span.on{color:#ed8936}
+.pick small{color:var(--muted);font-size:13px;margin-left:8px}
+.seq{font-size:11px;color:#a0aec0;margin-left:5px}
+.seq-light{font-size:11px;color:rgba(255,255,255,.65);margin-left:5px}
+.mline{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px dashed var(--border);flex-wrap:wrap}
+.mline:last-child{border-bottom:none}
+.filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.filters input{flex:1;min-width:170px}
+.filters select{width:auto;min-width:140px;flex:0 0 auto}
+.filters button{flex:0 0 auto}
+.disclaimer{font-size:12px;color:#a0aec0;line-height:1.7;margin:-6px 0 16px;padding:8px 12px;border-left:3px solid #e2e8f0;background:#fff;border-radius:6px}
+.uwrap{position:relative;display:inline-block}
+.nick{background:rgba(255,255,255,.16);padding:5px 12px;border-radius:20px;color:#fff;font-size:13px;border:none;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:2px}
+.nick:hover{background:rgba(255,255,255,.28)}
+.usermenu{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);overflow:hidden;min-width:150px;z-index:90}
+.usermenu button{display:block;width:100%;text-align:left;padding:11px 15px;background:#fff;color:#2d3748;font-size:14px;border:none;border-radius:0;cursor:pointer}
+.usermenu button:hover{background:#f0f4f8}
+.usermenu button.danger{color:#c53030}
+.rep{margin-left:6px;background:none;color:#a0aec0;font-size:12px;padding:2px 8px;border-radius:6px}
+.rep:hover{background:#fffaf0;color:#dd6b20}
+.like{margin-left:6px;background:none;color:#a0aec0;font-size:12px;padding:2px 8px;border-radius:6px;border:none;cursor:pointer;font-family:inherit}
+.like:hover{background:#fff5f5;color:#e53e3e}
+.like.on{color:#e53e3e}
+.like:disabled{opacity:.6;cursor:default}
+@media(max-width:600px){
+  header{padding:10px 12px;gap:8px}
+  header h1{font-size:15px}
+  .back{padding:4px 10px;font-size:12px}
+  .userbar{width:100%;justify-content:flex-end}
+  main{padding:12px 10px 50px}
+  .toolbar{gap:6px}
+  .toolbar > div{gap:6px}
+  .toolbar button{padding:7px 10px;font-size:13px}
+  .filters{gap:6px}
+  .filters input{flex:1 1 100%;min-width:0}
+  .filters select{flex:1 1 0;min-width:0}
+  .filters button{flex:0 0 auto}
+  .grid{grid-template-columns:1fr;gap:10px}
+  .tcard{padding:13px}
+  .card{padding:14px}
+  .modal{padding:16px}
+  .avgbig{font-size:26px}
+  .pick span{font-size:27px}
+  .replybox{flex-direction:column}
+  .replybox button{width:100%}
+  .mline{gap:6px}
+  .revtop .when{margin-left:0}
+}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:8px;font-size:14px;padding:9px 16px;transition:.18s}
+.btn{background:var(--primary);color:#fff;font-weight:600}
+.btn:hover{background:#2c5282}
+.btn:disabled{background:#a0aec0;cursor:not-allowed}
+.ghost{background:#edf2f7;color:#4a5568}
+.ghost:hover{background:#e2e8f0}
+.ghost.sm{padding:6px 12px;font-size:13px}
+input,textarea,select{font-family:inherit;font-size:14px;width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--text);outline:none}
+input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.12)}
+textarea{resize:vertical;min-height:96px;line-height:1.7}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+.mask{position:fixed;inset:0;background:rgba(45,55,72,.55);z-index:100;display:none;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(2px)}
+.mask.show{display:flex}
+.modal{background:#fff;border-radius:16px;max-width:420px;width:100%;padding:22px;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h3{font-size:17px;color:var(--primary);margin-bottom:4px;display:flex;justify-content:space-between;align-items:center}
+.modal .x{background:none;color:#a0aec0;font-size:18px;padding:2px 6px;line-height:1}
+.tabs{display:flex;gap:8px;margin:14px 0 4px}
+.tabs button{flex:1;background:#edf2f7;color:#4a5568;font-weight:600}
+.tabs button.on{background:var(--primary);color:#fff}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+.mini{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#2d3748;color:#fff;padding:11px 18px;border-radius:24px;font-size:14px;opacity:0;pointer-events:none;transition:.3s;z-index:200;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.userbar{display:flex;align-items:center;gap:8px;font-size:13px}
+.userbar .nick{background:rgba(255,255,255,.16);padding:5px 12px;border-radius:20px}
+.badge{font-size:11px;padding:3px 8px;border-radius:10px;background:#fefcbf;color:#744210}
+.title-chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;line-height:1.4;vertical-align:middle;margin-left:2px;white-space:nowrap}
+.empty{text-align:center;color:var(--muted);font-size:14px;padding:36px 0}
+h2.tt{font-size:20px;color:var(--primary);margin-bottom:6px}
+.meta{font-size:13px;color:var(--muted);margin-bottom:16px}
+[data-review]{scroll-margin-top:90px}
+@media(max-width:768px){input,textarea,select,.replybox input{font-size:16px}}
+@media(max-width:600px){header{padding:10px 14px}header h1{font-size:16px}main{padding:14px 12px 50px}}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <a class="back" href="./">← 返回首页</a>
+    <h1>⭐ 老师评价</h1>
+  </div>
+  <div class="userbar" id="userbar"></div>
+</header>
+
+<main>
+  <section id="view-list">
+    <div class="note">
+      希望大家多多转发分享，让更多同学能够参与进来 🙏<br>
+      每人每位老师一条，文明发言，违规我会删。
+    </div>
+    <div class="disclaimer">
+      本平台仅供大家参考，不涉及任何对老师的歧视、侮辱、造谣。如老师本人感觉不妥，请加 QQ：3409926706 联系删除。
+    </div>
+    <div class="toolbar">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="btnAddTeacher">＋ 添加老师</button>
+        <button class="ghost" id="btnMine">我的</button>
+        <button class="ghost" id="btnFeedback">反馈</button>
+        <button class="ghost" id="btnFeedbackBox" hidden>反馈箱</button>
+      </div>
+      <span style="font-size:13px;color:var(--muted)" id="listCount"></span>
+    </div>
+    <div class="filters">
+      <input id="qSearch" placeholder="搜索老师名字…" autocomplete="off" oninput="renderTeachers()">
+      <select id="qSubject" onchange="renderTeachers()"><option value="">全部科目</option></select>
+      <select id="qSort" onchange="onSortChange()">
+        <option value="avg">按评分</option>
+        <option value="count">按评价数</option>
+        <option value="new">按最新</option>
+      </select>
+      <button class="ghost sm" id="btnSortDir" type="button" onclick="toggleSortDir()" title="当前降序，点击切换升序">↓ 降序</button>
+      <button class="ghost sm" id="btnReload" type="button">🔄 刷新</button>
+    </div>
+    <div class="grid" id="teacherGrid"></div>
+    <div class="empty" id="listEmpty" hidden>还没有老师，点「添加老师」加一个吧</div>
+  </section>
+
+  <section id="view-detail" hidden>
+    <button class="ghost sm" id="btnBack">← 返回列表</button>
+    <div style="margin-top:16px">
+      <h2 class="tt" id="dName"></h2>
+      <div class="meta" id="dMeta"></div>
+      <div id="dAdmin"></div>
+    </div>
+    <div class="card" id="dReviews"></div>
+    <div class="card" id="dForm"></div>
+  </section>
+
+  <section id="view-users" hidden>
+    <button class="ghost sm" id="btnBack3">← 返回列表</button>
+    <h2 class="tt" style="margin-top:16px">成员管理</h2>
+    <div class="meta">删掉一个账号，会同时删掉他发过的所有评价和回复。你自己的账号删不掉。</div>
+    <div class="card" id="userList"></div>
+  </section>
+<section id="view-feedback" hidden>
+    <button class="ghost sm" id="btnBack4">← 返回列表</button>
+    <h2 class="tt" style="margin-top:16px">反馈箱</h2>
+    <div class="meta">只有你能看到。删除会先放进回收站，想找回来随时能恢复。</div>
+    <div class="card" id="fbList"></div>
+    <h2 class="tt" style="margin-top:22px">举报</h2>
+    <div class="meta">同学在评价旁点「举报」就会出现在这里，回复会送到举报人的消息里。</div>
+    <div class="card" id="rpList"></div>
+    <h2 class="tt" style="margin-top:22px">🗑 回收站</h2>
+    <div class="meta">删掉的反馈和点过「处理完」的举报都在这里，恢复后回到上面的箱子里。</div>
+    <div class="card" id="binList"></div>
+  </section>
+</main>
+
+<!-- 登录 / 注册 -->
+<div class="mask" id="authMask">
+  <div class="modal">
+    <h3><span id="authTitle">登录</span><button class="x" id="authClose">✕</button></h3>
+    <div class="tabs">
+      <button id="tabLogin" class="on">登录</button>
+      <button id="tabReg">注册</button>
+    </div>
+
+    <div id="paneLogin">
+      <label>昵称</label>
+      <input id="liSid" autocomplete="username" placeholder="注册时填的昵称">
+      <label>密码</label>
+      <input id="liPwd" type="password" autocomplete="current-password" placeholder="至少 8 位">
+      <div class="err" id="liErr"></div>
+      <button class="btn" style="width:100%" id="btnLogin">登录</button>
+      <div class="mini">忘记密码找管理员重置，暂不支持自助找回。</div>
+    </div>
+
+    <div id="paneReg" hidden>
+      <label>昵称（登录用，也是大家看到的名字）</label>
+      <input id="rgNick" maxlength="16" placeholder="例如：匿名同学">
+      <label>密码</label>
+      <input id="rgPwd" type="password" autocomplete="new-password" placeholder="至少 8 位">
+      <div class="err" id="rgErr"></div>
+      <button class="btn" style="width:100%" id="btnReg">注册</button>
+      <div class="mini">注册后立刻能评价。昵称就是登录名，忘了找不回来。每人每位老师只能写一条，5 秒内不能连发。</div>
+    </div>
+  </div>
+</div>
+
+<!-- 添加老师 -->
+<div class="mask" id="addMask">
+  <div class="modal" style="max-width:380px">
+    <h3><span>添加老师</span><button class="x" id="addClose">✕</button></h3>
+    <label>姓名</label>
+    <input id="adName" maxlength="20" placeholder="例如：张三老师">
+    <label>科目 / 院系（选填）</label>
+    <input id="adSub" maxlength="20" placeholder="例如：大学物理实验">
+    <div class="err" id="adErr"></div>
+    <button class="btn" style="width:100%" id="btnAdd">确认添加</button>
+    <div class="mini">添加后立刻出现在列表里。如果重复或老师不存在，管理员会删除。</div>
+  </div>
+</div>
+
+<!-- 意见反馈 -->
+<div class="mask" id="fbMask">
+  <div class="modal" style="max-width:420px">
+    <h3><span>意见反馈</span><button class="x" id="fbClose">✕</button></h3>
+    <div class="mini" style="margin-top:6px">只有管理员能看到，功能建议、bug、想删的内容都可以说。</div>
+    <label>内容</label>
+    <textarea id="fbBody" maxlength="500" style="min-height:110px" placeholder="例如：希望能按院系筛选 / 某个页面打不开 / 有人发的内容不太合适"></textarea>
+    <div class="err" id="fbErr"></div>
+    <button class="btn" style="width:100%" id="fbSubmit">提交</button>
+  </div>
+</div>
+
+<!-- 举报 -->
+<div class="mask" id="rpMask">
+  <div class="modal" style="max-width:400px">
+    <h3><span>举报这条评价</span><button class="x" id="rpClose">✕</button></h3>
+    <div class="mini" style="margin-top:6px">只有管理员能看到。举报完可以在反馈里补充说明。</div>
+    <label>理由</label>
+    <textarea id="rpReason" maxlength="200" style="min-height:80px" placeholder="例如：人身攻击 / 造谣 / 泄露隐私"></textarea>
+    <div class="err" id="rpErr"></div>
+    <button class="btn" style="width:100%" id="rpSubmit">提交举报</button>
+  </div>
+</div>
+
+<!-- 修改密码 -->
+<div class="mask" id="pwdMask">
+  <div class="modal" style="max-width:380px">
+    <h3><span>修改密码</span><button class="x" id="pwdClose">✕</button></h3>
+    <label>原密码</label>
+    <input id="pwOld" type="password" autocomplete="current-password" placeholder="现在用的密码">
+    <label>新密码（至少 8 位）</label>
+    <input id="pwNew" type="password" autocomplete="new-password" placeholder="新密码">
+    <div class="err" id="pwErr"></div>
+    <button class="btn" style="width:100%" id="btnPwd">保存新密码</button>
+    <div class="mini">改完后其他设备上的登录会自动失效。</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ============ 改这里：填你部署好的 Worker 地址 ============ */
+var API = 'https://teacher-rating-api.pages.dev';
+/* ======================================================== */
+
+var TOKEN_KEY = 'tr_token';
+var state = { me: null, teachers: [], current: null, myReviews: [], authError: false, listSeq: 0, detailSeq: 0 };
+var sortDir = 'desc';
+var listScrollY = 0;
+var listDirty = false;
+var detailPushed = false;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function token() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
+function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
+/* 登录/改密后 token 会变，实验数据分区键也跟着变：先把旧键整体搬过去。
+   退出时只清当前账号的数据键，其他账号不动。 */
+var DW_STATE_BASE = 'dw_platform_state_v1', DW_META_BASE = 'dw_sync_meta_v1', MSG_SEEN_BASE = 'tr_msg_seen';
+function accountScopeOf(t) {
+  t = t || '';
+  if (!t) return 'anon';
+  var h = 0;
+  for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  return 'u' + Math.abs(h).toString(36) + '_' + t.length;
+}
+function migrateAccountLocal(fromScope, toScope) {
+  if (!fromScope || !toScope || fromScope === toScope) return;
+  try {
+    var oldState = localStorage.getItem(DW_STATE_BASE + '@' + fromScope);
+    var newStateKey = DW_STATE_BASE + '@' + toScope;
+    var copiedState = false;
+    if (oldState && localStorage.getItem(newStateKey) === null) {
+      localStorage.setItem(newStateKey, oldState);
+      var dirty = {};
+      try { var obj = JSON.parse(oldState); for (var pid in obj) if (pid !== 'lastPage') dirty[pid] = Date.now(); } catch (e) {}
+      localStorage.setItem(DW_META_BASE + '@' + toScope, JSON.stringify({ lastSync: 0, dirty: dirty, clockOff: 0, clockPending: true }));
+      copiedState = true;
+    }
+    var oldSeen = localStorage.getItem(MSG_SEEN_BASE + '@' + fromScope);
+    var newSeenKey = MSG_SEEN_BASE + '@' + toScope;
+    var copiedSeen = false;
+    if (oldSeen !== null && localStorage.getItem(newSeenKey) === null) {
+      localStorage.setItem(newSeenKey, oldSeen);
+      copiedSeen = true;
+    }
+    // 匿名数据搬进账号后删掉源键，避免下次登录另一个账号时把旧匿名数据又搬过去
+    if (fromScope === 'anon') {
+      if (copiedState) {
+        localStorage.removeItem(DW_STATE_BASE + '@' + fromScope);
+        localStorage.removeItem(DW_META_BASE + '@' + fromScope);
+      }
+      if (copiedSeen) localStorage.removeItem(MSG_SEEN_BASE + '@' + fromScope);
+    }
+  } catch (e) {}
+}
+function clearAccountLocal(scope) {
+  if (!scope) return;
+  try {
+    localStorage.removeItem(DW_STATE_BASE + '@' + scope);
+    localStorage.removeItem(DW_META_BASE + '@' + scope);
+  } catch (e) {}
+}
+
+function toast(msg) {
+  var el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(function () { el.classList.remove('show'); }, 2600);
+}
+
+function api(path, opts) {
+  opts = opts || {};
+  var method = opts.method || 'GET';
+  var headers = {};
+  if (method !== 'GET' && method !== 'HEAD') headers['content-type'] = 'application/json';
+  if (token()) headers.authorization = 'Bearer ' + token();
+  var ctl = null, timer = null;
+  var init = { method: method, headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined };
+  try {
+    ctl = new AbortController();
+    init.signal = ctl.signal;
+    // 弱网下别无限等：20 秒没动静就中止，让页面进入可重试的失败态
+    timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 20000);
+  } catch (e) {}
+  function stopTimer() { if (timer) { clearTimeout(timer); timer = null; } }
+  return fetch(API.replace(/\/+$/, '') + path, init).then(function (r) {
+    stopTimer();
+    return r.json().catch(function () { return {}; }).then(function (d) {
+      if (!r.ok) {
+        if (r.status === 401 && token()) {
+          setToken('');
+          state.me = null;
+          state.myReviews = [];
+          state.current = null;
+          renderUser();
+          toast('登录已过期，请重新登录');
+        }
+        var err = new Error(d.message || ('请求失败（' + r.status + '）'));
+        err.code = d.error;
+        err.status = r.status;
+        throw err;
+      }
+      return d;
+    });
+  }, function (e) {
+    stopTimer();
+    if (e && e.name === 'AbortError') throw new Error('等太久了，网络可能不通，点重试再来一次');
+    if (e instanceof TypeError) throw new Error('网络好像没连上，检查一下网线或 Wi-Fi 再重试');
+    throw e;
+  });
+}
+
+function openPwd() {
+  $('pwErr').textContent = '';
+  $('pwOld').value = '';
+  $('pwNew').value = '';
+  $('pwdMask').classList.add('show');
+}
+
+function renderUser() {
+  var bar = $('userbar');
+  if (!state.me && token()) {
+    // 有 token 但 /api/me 还没回来：不要先画成未登录，弱网会误导用户
+    bar.innerHTML = state.authError
+      ? '<button class="btn" id="btnRetryMe">登录状态未确认，点此重试</button>'
+      : '<span style="font-size:13px;color:rgba(255,255,255,.8)">登录状态确认中…</span>';
+    if ($('btnRetryMe')) $('btnRetryMe').onclick = function () { loadMe(); };
+    if ($('btnFeedbackBox')) $('btnFeedbackBox').hidden = true;
+    return;
+  }
+  if (state.me) {
+    var st = state.me.status;
+    var badge = st === 'banned' ? '<span class="badge" style="background:#fed7d7;color:#742a2a">受限</span>' : '';
+    bar.innerHTML = '<div class="uwrap">' +
+      '<button class="nick" id="btnUserMenu" title="点开菜单">' +
+      esc(state.me.nickname) + seqTag(state.me.seq, 'seq-light') +
+      '<span style="opacity:.65;margin-left:2px">▾</span></button>' + badge +
+      '<div class="usermenu" id="userMenu" hidden>' +
+      '<button data-menu="pwd">修改密码</button>' +
+      (state.me.is_admin ? '<button data-menu="members">成员管理</button>' : '') +
+      '<button data-menu="logout" class="danger">退出登录</button>' +
+      '</div></div>';
+    $('btnUserMenu').onclick = function (ev) {
+      ev.stopPropagation();
+      var mn = $('userMenu');
+      mn.hidden = !mn.hidden;
+    };
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-menu]'), function (b) {
+      b.onclick = function () {
+        $('userMenu').hidden = true;
+        if (b.getAttribute('data-menu') === 'pwd') { openPwd(); return; }
+        if (b.getAttribute('data-menu') === 'members') { openMembers(); return; }
+        api('/api/auth/logout', { method: 'POST' }).catch(function () {});
+        clearAccountLocal(accountScopeOf(token()));
+        setToken(''); state.me = null; state.myReviews = []; state.authError = false;
+        renderUser(); renderTeachers(); toast('已退出');
+      };
+    });
+  } else {
+    bar.innerHTML = '<button class="btn" id="btnOpenAuth">登录 / 注册</button>';
+    $('btnOpenAuth').onclick = function () { openAuth('login'); };
+  }
+  if ($('btnFeedbackBox')) $('btnFeedbackBox').hidden = !(state.me && state.me.is_admin);
+}
+
+document.addEventListener('click', function (e) {
+  var mn = $('userMenu');
+  if (mn && !mn.hidden && !mn.contains(e.target)) mn.hidden = true;
+});
+
+/* 2.5.0：网页访问统计。登录状态下打开页面记一次，服务端按人/天/平台去重 */
+function dwPing() {
+  try {
+    if (!token()) return;
+    if (sessionStorage.getItem('tr_pinged')) return;
+    sessionStorage.setItem('tr_pinged', '1');
+    fetch(API + '/api/stats/ping', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+      body: JSON.stringify({ platform: 'web' })
+    }).catch(function () {});
+  } catch (e) {}
+}
+
+function loadMe() {
+  if (!token()) { state.me = null; state.authError = false; renderUser(); return Promise.resolve(); }
+  state.authError = false;
+  renderUser();
+  return api('/api/me').then(function (d) {
+    state.me = d.user; state.authError = false; state.myReviews = d.reviews || []; renderUser(); dwPing();
+  }).catch(function () {
+    // 只有 401（api() 已清 token）才画未登录；弱网保留 token，提示重试
+    if (!token()) {
+      state.me = null; state.authError = false;
+    } else if (!state.me) {
+      state.authError = true;
+    }
+    renderUser();
+  });
+}
+
+function syncSortDir() {
+  var b = $('btnSortDir');
+  if (!b) return;
+  b.textContent = sortDir === 'desc' ? '↓ 降序' : '↑ 升序';
+  b.title = sortDir === 'desc' ? '当前降序，点击切换升序' : '当前升序，点击切换降序';
+}
+
+function cmpNum(a, b) { return a < b ? -1 : (a > b ? 1 : 0); }
+function cmpBool(a, b) { return a === b ? 0 : (a ? 1 : -1); }
+
+/* 列表接口已经把 avg_raw / n / last_at_raw / mine 带回来了，
+   本地排序规则和 App / 服务端一致，切换排序不再重新请求。 */
+function sortRows(rows, sort, dir) {
+  var desc = dir !== 'asc';
+  rows.sort(function (a, b) {
+    var an = Number(a.n || 0), bn = Number(b.n || 0);
+    var aa = a.avg_raw != null ? Number(a.avg_raw) : Number(a.avg || 0);
+    var ba = b.avg_raw != null ? Number(b.avg_raw) : Number(b.avg || 0);
+    var al = Object.prototype.hasOwnProperty.call(a, 'last_at_raw')
+      ? Number(a.last_at_raw || 0) : Number(a.last_at || 0);
+    var bl = Object.prototype.hasOwnProperty.call(b, 'last_at_raw')
+      ? Number(b.last_at_raw || 0) : Number(b.last_at || 0);
+    var am = Number(a.mine ? 1 : 0), bm = Number(b.mine ? 1 : 0);
+    var c = 0;
+    if (sort === 'avg') {
+      c = cmpBool(an === 0, bn === 0);
+      if (!c) c = desc ? cmpNum(ba, aa) : cmpNum(aa, ba);
+      if (!c) c = desc ? cmpNum(bn, an) : cmpNum(an, bn);
+    } else if (sort === 'count') {
+      c = desc ? cmpNum(bn, an) : cmpNum(an, bn);
+      if (!c) c = desc ? cmpNum(ba, aa) : cmpNum(aa, ba);
+    } else if (sort === 'new') {
+      c = cmpBool(al === 0, bl === 0);
+      if (!c) c = desc ? cmpNum(bl, al) : cmpNum(al, bl);
+    } else {
+      c = cmpBool(am > 0, bm > 0);
+      if (!c) c = cmpBool(an === 0, bn === 0);
+      if (!c) c = cmpNum(ba, aa);
+      if (!c) c = cmpNum(bn, an);
+    }
+    return c || cmpNum(Number(a.id || 0), Number(b.id || 0));
+  });
+}
+
+function applySort() {
+  var sort = ($('qSort') && $('qSort').value) || 'avg';
+  if (!state.teachers.length) { loadTeachers(); return; }
+  sortRows(state.teachers, sort, sortDir);
+  renderTeachers();
+}
+
+function onSortChange() {
+  sortDir = 'desc';
+  syncSortDir();
+  applySort();
+}
+
+function toggleSortDir() {
+  sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+  syncSortDir();
+  applySort();
+}
+
+function loadTeachers(opts) {
+  var sort = ($('qSort') && $('qSort').value) || 'avg';
+  var keepScroll = !!(opts && opts.keepScroll);
+  var seq = ++state.listSeq;
+  return api('/api/teachers?sort=' + encodeURIComponent(sort) + '&dir=' + sortDir).then(function (d) {
+    if (seq !== state.listSeq) return;
+    state.teachers = d.teachers || [];
+    sortRows(state.teachers, ($('qSort') && $('qSort').value) || 'avg', sortDir);
+    renderTeachers();
+    if (keepScroll) window.scrollTo(0, listScrollY);
+  }).catch(function (e) {
+    if (seq !== state.listSeq) return;
+    $('teacherGrid').innerHTML = '<div class="empty">加载失败：' + esc(e.message)
+      + '<br><a href="javascript:void 0" onclick="loadTeachers()" style="color:#1A4E86;font-weight:bold;">点这里重试</a></div>';
+  });
+}
+
+function subjectNames(t) {
+  var out = [];
+  var arr = (t && t.subjects) || [];
+  for (var i = 0; i < arr.length; i++) {
+    var n = typeof arr[i] === 'string' ? arr[i] : (arr[i] && arr[i].name);
+    n = String(n || '').trim();
+    if (n && out.indexOf(n) < 0) out.push(n);
+  }
+  if (!out.length && t && t.subject) out.push(String(t.subject).trim());
+  return out;
+}
+
+function fillSubjectOptions() {
+  var sel = $('qSubject');
+  if (!sel) return;
+  var cur = sel.value;
+  var subs = [];
+  state.teachers.forEach(function (t) {
+    subjectNames(t).forEach(function (s) {
+      if (s && subs.indexOf(s) < 0) subs.push(s);
+    });
+  });
+  subs.sort();
+  var sig = subs.join('|');
+  if (sel.getAttribute('data-sig') !== sig) {
+    sel.innerHTML = '<option value="">全部科目</option>' + subs.map(function (s) {
+      return '<option value="' + esc(s) + '">' + esc(s) + '</option>';
+    }).join('');
+    sel.setAttribute('data-sig', sig);
+    sel.value = subs.indexOf(cur) >= 0 ? cur : '';
+  }
+}
+
+function renderTeachers() {
+  var g = $('teacherGrid');
+  fillSubjectOptions();
+  var q = ($('qSearch') ? $('qSearch').value : '').trim().toLowerCase();
+  var subj = $('qSubject') ? $('qSubject').value : '';
+  var list = state.teachers.filter(function (t) {
+    if (q && String(t.name).toLowerCase().indexOf(q) < 0) return false;
+    if (subj && subjectNames(t).indexOf(subj) < 0) return false;
+    return true;
+  });
+  $('listCount').textContent = state.teachers.length
+    ? (q || subj ? '筛出 ' + list.length + ' 位 / 共 ' + state.teachers.length + ' 位' : state.teachers.length + ' 位老师')
+    : '';
+  $('listEmpty').hidden = list.length > 0;
+  $('listEmpty').textContent = state.teachers.length ? '没有匹配的老师，换个关键词试试' : '还没有老师，点「添加老师」加一个吧';
+  g.innerHTML = list.map(function (t) {
+    var score = t.avg == null
+      ? '<span class="sub" style="color:#a0aec0">暂无评分</span>'
+      : starsHtml(t.avg) + ' <b style="color:#2b6cb0">' + t.avg.toFixed(1) + '</b>';
+    var subs = subjectNames(t);
+    return '<div class="tcard" data-id="' + t.id + '">' +
+      '<h3>' + esc(t.name) + '</h3>' +
+      '<div class="sub">' + esc(subs.length ? subs.join(' / ') : '未填科目') + '</div>' +
+      '<div class="rec">' + score + '<span class="sub" style="margin-left:6px">' + (t.n || 0) + ' 条</span></div>' +
+      '</div>';
+  }).join('');
+  Array.prototype.forEach.call(g.querySelectorAll('.tcard'), function (c) {
+    c.onclick = function () { openTeacher(Number(c.getAttribute('data-id')), true); };
+  });
+}
+
+function show(view, keepScroll) {
+  ['view-list', 'view-detail', 'view-users', 'view-feedback'].forEach(function (v) { $(v).hidden = (v !== view); });
+  if (!keepScroll) window.scrollTo(0, 0);
+}
+
+function showList() {
+  state.detailSeq++;
+  detailPushed = false;
+  try { if (history.state && history.state.dwRateDetail) history.replaceState(null, ''); } catch (e) {}
+  show('view-list', true);
+  window.scrollTo(0, listScrollY);
+  if (listDirty || !state.teachers.length) {
+    listDirty = false;
+    loadTeachers({ keepScroll: true });
+  }
+}
+
+function backToList() {
+  if (detailPushed && history.state && history.state.dwRateDetail) {
+    detailPushed = false;
+    history.back();
+    return;
+  }
+  detailPushed = false;
+  showList();
+}
+
+function starsHtml(v) {
+  var score = Math.max(0, Math.min(5, Number(v) || 0));
+  var rounded = Math.round(score * 2) / 2;
+  var full = Math.floor(rounded);
+  var hasHalf = rounded > full;
+  var s = '<span class="stars">';
+  for (var i = 1; i <= 5; i++) {
+    if (i <= full) s += '<span>★</span>';
+    else if (hasHalf && i === full + 1) s += '<span class="half">★</span>';
+    else s += '<span class="off">★</span>';
+  }
+  return s + '</span>';
+}
+
+function subjectRowHtml(t) {
+  var subs = (t.subjects && t.subjects.length)
+    ? t.subjects
+    : (t.subject ? [{ id: 0, name: t.subject, created_by: 0 }] : []);
+  var byT = t.created_by > 0 && state.me && t.created_by === state.me.id;
+  var html = '<div class="subjrow">';
+  subs.forEach(function (s) {
+    var canDel = state.me && s.id > 0 &&
+      (state.me.is_admin || byT || s.created_by === state.me.id);
+    html += '<span class="subjchip">' + esc(s.name) +
+      (canDel ? '<button data-delsubj="' + s.id + '" title="删除这个科目">✕</button>' : '') +
+      '</span>';
+  });
+  if (!subs.length) html += '<span class="sub" style="font-size:12px">未填科目</span>';
+  if (state.me) html += '<button class="addsubj" id="btnAddSubj">＋ 科目</button>';
+  return html + '</div>';
+}
+
+function bindSubjectActions(id, t) {
+  var box = $('dMeta');
+  if (!box) return;
+  if ($('btnAddSubj')) {
+    $('btnAddSubj').onclick = function () {
+      var s = prompt('给「' + t.name + '」加一个科目 / 院系', '');
+      if (s == null) return;
+      s = s.trim();
+      if (!s) return;
+      api('/api/teachers/' + id + '/subjects', { method: 'POST', body: { name: s } })
+        .then(function () { toast('已添加'); listDirty = true; openTeacher(id); })
+        .catch(function (e) { toast(e.message); });
+    };
+  }
+  Array.prototype.forEach.call(box.querySelectorAll('[data-delsubj]'), function (b) {
+    b.onclick = function (ev) {
+      ev.stopPropagation();
+      var sid = Number(b.getAttribute('data-delsubj'));
+      var chip = b.parentNode;
+      var nm = (chip.textContent || '').replace('✕', '').trim();
+      if (!confirm('把「' + nm + '」从这个老师名下删掉？已有评价不受影响。')) return;
+      api('/api/teachers/' + id + '/subjects/' + sid, { method: 'DELETE' })
+        .then(function () { toast('已删除'); listDirty = true; openTeacher(id); })
+        .catch(function (e) { toast(e.message); });
+    };
+  });
+}
+
+function openTeacher(id, fromList) {
+  var seq = ++state.detailSeq;
+  if (fromList) {
+    listScrollY = window.scrollY;
+    try {
+      if (!detailPushed && !(history.state && history.state.dwRateDetail)) {
+        detailPushed = true;
+        history.pushState({ dwRateDetail: id }, '');
+      } else {
+        detailPushed = true;
+        history.replaceState({ dwRateDetail: id }, '');
+      }
+    } catch (e) {}
+  }
+  show('view-detail');
+  $('dName').textContent = '加载中…';
+  $('dMeta').innerHTML = '';
+  $('dReviews').innerHTML = '';
+  $('dForm').innerHTML = '';
+  return api('/api/teachers/' + id).then(function (d) {
+    if (seq !== state.detailSeq) return;
+    state.current = d.teacher;
+    $('dName').textContent = d.teacher.name;
+    var avg = d.average;
+    $('dMeta').innerHTML = '<div class="avgbox">' +
+      (avg == null
+        ? '<span class="sub">还没有人评分</span>'
+        : '<span class="avgbig">' + avg.toFixed(1) + '</span><span class="sub">/ 5.0</span>' +
+          starsHtml(avg) + '<span class="sub">' + d.rating_count + ' 人评分</span>') +
+      '</div>' + subjectRowHtml(d.teacher);
+    bindSubjectActions(id, d.teacher);
+    renderReviews(d.reviews || []);
+    var adm = $('dAdmin');
+    adm.innerHTML = '';
+    // 2.4.5：老师信息可改——管理员或该词条添加者
+    var canEditT = state.me && (state.me.is_admin ||
+      (d.teacher.created_by > 0 && d.teacher.created_by === state.me.id));
+    if (canEditT) {
+      adm.innerHTML += '<button class="ghost sm" id="btnEditTeacher">✏️ 编辑信息</button>';
+    }
+    if (state.me && state.me.is_admin) {
+      adm.innerHTML += '<button class="ghost sm" id="btnDelTeacher" style="color:#c53030">🗑 删除这位老师</button>';
+    }
+    if (canEditT) {
+      $('btnEditTeacher').onclick = function () {
+        var newName = prompt('老师姓名', d.teacher.name);
+        if (newName == null) return;
+        newName = newName.trim();
+        if (newName.length < 2) { toast('姓名至少 2 个字'); return; }
+        var newSub = prompt('主科目 / 院系（可不填；更多科目点页面上的「＋ 科目」）', d.teacher.subject || '');
+        if (newSub == null) return;
+        api('/api/teachers/' + id, {
+          method: 'PATCH',
+          body: { name: newName, subject: newSub.trim() }
+        }).then(function () {
+          toast('已保存');
+          listDirty = true;
+          openTeacher(id);
+        }).catch(function (e) { toast(e.message); });
+      };
+    }
+    if (state.me && state.me.is_admin) {
+      $('btnDelTeacher').onclick = function () {
+        if (!confirm('删除「' + d.teacher.name + '」？他名下的所有评价和回复会一起删掉。')) return;
+        api('/api/teachers/' + id, { method: 'DELETE' }).then(function () {
+          toast('已删除');
+          state.current = null;
+          listDirty = true;
+          backToList();
+        }).catch(function (e) { toast(e.message); });
+      };
+    }
+    renderForm(id);
+  }).catch(function (e) {
+    if (seq !== state.detailSeq) return;
+    $('dName').textContent = '打不开';
+    $('dReviews').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  });
+}
+
+function renderReviews(revs) {
+  var box = $('dReviews');
+  if (!revs.length) {
+    box.innerHTML = '<div class="empty">还没有人评价，你可以做第一个</div>';
+    return;
+  }
+  box.innerHTML = revs.map(reviewHtml).join('');
+  bindReviewActions();
+}
+
+function titleChip(u) {
+  if (!u || !u.title) return '';
+  var from = u.title_color_from || '#2B6CB0';
+  var to = u.title_color_to || '#1A4E86';
+  var color = u.title_text_color || '#FFFFFF';
+  return '<span class="title-chip" style="background:linear-gradient(90deg,' + from + ',' + to + ');color:' + color + '">' +
+    (u.title_icon ? esc(u.title_icon) + ' ' : '') + esc(u.title) + '</span>';
+}
+
+function reviewHtml(r) {
+  var me = state.me;
+  var mine = me && state.myReviews.some(function (x) { return x.id === r.id; });
+  var canDel = me && (me.is_admin || mine);
+  var replies = (r.replies || []).map(function (q) {
+    var qDel = me && (me.is_admin || q.user_id === me.id);
+    return '<div class="reply">' + avHtml(q, true) + '<span class="who">' + esc(q.nickname) + '</span>' + seqTag(q.seq) + titleChip(q) +
+      '<span class="when">' + fmtTime(q.created_at) + '</span>' +
+      (qDel ? '<button class="del" data-delreply="' + q.id + '">删除</button>' : '') +
+      '<p>' + esc(q.body) + '</p></div>';
+  }).join('');
+  return '<div class="rev" data-review="' + r.id + '">' +
+    '<div class="revtop">' + avHtml(r, false) + '<span class="who">' + esc(r.nickname) + '</span>' + seqTag(r.seq) + titleChip(r) +
+    (r.rating ? starsHtml(r.rating) : '') +
+    '<span class="when">' + fmtTime(r.updated_at) + '</span>' +
+    (canDel ? '<button class="del" data-delreview="' + r.id + '">删除</button>' : '') +
+    (me && !mine ? '<button class="rep" data-report="' + r.id + '">举报</button>' : '') +
+    '<button class="like' + (r.liked ? ' on' : '') + '" data-like="' + r.id + '">♥ ' + (r.likes || 0) + '</button>' +
+    '</div>' +
+    '<p class="revbody">' + (r.body ? esc(r.body) : '<span style="color:#8a94a6">该用户只打了分，没写文字</span>') + '</p>' +
+    (replies ? '<div class="replies">' + replies + '</div>' : '') +
+    (me ? '<div class="replybox"><input maxlength="200" placeholder="回复这条评价…" data-replyinput="' + r.id + '">' +
+      '<button class="ghost sm" data-replybtn="' + r.id + '">回复</button></div>' : '') +
+    '</div>';
+}
+
+function bindReviewActions() {
+  var box = $('dReviews');
+  Array.prototype.forEach.call(box.querySelectorAll('[data-delreview]'), function (b) {
+    b.onclick = function () {
+      if (!confirm('删除这条评价？')) return;
+      api('/api/reviews/' + b.getAttribute('data-delreview'), { method: 'DELETE' })
+        .then(function () { toast('已删除'); reloadTeacher(); })
+        .catch(function (e) { toast(e.message); });
+    };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-report]'), function (b) {
+    b.onclick = function () { openReport(Number(b.getAttribute('data-report'))); };
+  });
+  // 2.5.0：点赞（老师评价）
+  Array.prototype.forEach.call(box.querySelectorAll('[data-like]'), function (b) {
+    b.onclick = function (ev) {
+      ev.stopPropagation();
+      if (!state.me) { toast('登录后才能点赞'); openAuth('login'); return; }
+      b.disabled = true;
+      api('/api/reviews/' + b.getAttribute('data-like') + '/like', { method: 'POST' })
+        .then(function (d) {
+          b.disabled = false;
+          b.textContent = '♥ ' + d.likes;
+          b.classList.toggle('on', !!d.liked);
+        })
+        .catch(function (e) { b.disabled = false; toast(e.message); });
+    };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-delreply]'), function (b) {
+    b.onclick = function () {
+      if (!confirm('删除这条回复？')) return;
+      api('/api/replies/' + b.getAttribute('data-delreply'), { method: 'DELETE' })
+        .then(function () { toast('已删除'); reloadTeacher(); })
+        .catch(function (e) { toast(e.message); });
+    };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-replybtn]'), function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-replybtn');
+      var input = box.querySelector('[data-replyinput="' + id + '"]');
+      var text = input.value.trim();
+      if (!text) { toast('写点内容再回复'); return; }
+      b.disabled = true;
+      api('/api/replies', { method: 'POST', body: { review_id: Number(id), body: text } })
+        .then(function () { toast('已回复'); reloadTeacher(); })
+        .catch(function (e) { b.disabled = false; toast(e.message); });
+    };
+  });
+}
+
+function reloadTeacher() { listDirty = true; if (state.current) openTeacher(state.current.id); }
+
+// 2.5.9 头像：服务端存了图就显示图（带版本号长缓存），没图退回彩色首字。
+// 底色跟 App 完全同一套色板和哈希，同一个人两端颜色一样。
+var AV_COLORS = ['#6B46C1', '#2C7A7B', '#C05621', '#2B6CB0', '#B83280', '#38A169', '#D69E2E', '#4A5568'];
+function avatarColor(n) {
+  var h = 0;
+  for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) | 0;
+  return AV_COLORS[Math.abs(h) % AV_COLORS.length];
+}
+function avHtml(u, sm) {
+  var n = String((u && (u.nickname)) || '匿').trim() || '匿';
+  var ver = Number(u && u.avatar_ver) || 0;
+  var uid = Number(u && u.user_id) || 0;
+  var cls = 'av' + (sm ? ' sm' : '');
+  var html = '<span class="' + cls + '" style="background:' + avatarColor(n) + '">' + esc(n.charAt(0));
+  if (ver > 0 && uid > 0) {
+    html += '<img src="' + API + '/api/avatar/' + uid + '?v=' + ver +
+      '" alt="" loading="lazy" onerror="this.parentNode.removeChild(this)">';
+  }
+  return html + '</span> ';
+}
+
+function seqTag(n, cls) {
+  if (n == null) return '';
+  var s = String(n);
+  while (s.length < 5) s = '0' + s;
+  return '<span class="' + (cls || 'seq') + '">#' + s + '</span>';
+}
+
+function fmtTime(ms) {
+  if (!ms) return '';
+  var d = new Date(ms);
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
+/* 许愿和反馈进同一个箱子，正文带【许愿】前缀：展示时去掉前缀，另给一枚紫色徽章 */
+function isWish(body) { return /^【许愿】/.test(String(body || '')); }
+function fbText(body) { return String(body || '').replace(/^【许愿】/, ''); }
+function wishBadge(body) {
+  return isWish(body) ? '<span class="badge" style="background:#faf5ff;color:#553c9a">许愿</span>' : '';
+}
+
+function renderForm(teacherId) {
+  var box = $('dForm');
+  if (!state.me) {
+    box.innerHTML = '<div class="empty">登录后才能写评价<br><br><button class="btn" id="fLogin">登录 / 注册</button></div>';
+    $('fLogin').onclick = function () { openAuth('login'); };
+    return;
+  }
+  if (state.me.status === 'banned') {
+    box.innerHTML = '<div class="empty">你的账号已被限制，不能发表内容</div>';
+    return;
+  }
+  var mine = state.myReviews.filter(function (r) { return r.teacher_id === teacherId; })[0];
+  var cur = mine && mine.rating ? mine.rating : 5;
+  box.innerHTML =
+    '<h3 style="font-size:15px;color:var(--primary);margin-bottom:6px">' + (mine ? '修改我的评价' : '写一条评价') + '</h3>' +
+    '<div class="pick" id="starPick">' +
+    [1, 2, 3, 4, 5].map(function (i) {
+      return '<span data-v="' + i + '" class="' + (i <= cur ? 'on' : '') + '">★</span>';
+    }).join('') +
+    '<small id="starTip">' + cur + '.0 分</small></div>' +
+    '<textarea id="rBody" maxlength="2000" placeholder="这位老师的课怎么样？讲课、给分、作业量、答疑……具体一点对别人更有用。不要写人身攻击和未经证实的事。">' + (mine ? esc(mine.body) : '') + '</textarea>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">' +
+    '<span class="mini" style="margin:0" id="rCount">0 字</span>' +
+    '<button class="btn" id="btnSubmit">' + (mine ? '更新' : '发布') + '</button></div>';
+
+  var pick = $('starPick');
+  var val = cur;
+  Array.prototype.forEach.call(pick.querySelectorAll('span'), function (s) {
+    s.onclick = function () {
+      val = Number(s.getAttribute('data-v'));
+      Array.prototype.forEach.call(pick.querySelectorAll('span'), function (x) {
+        x.classList.toggle('on', Number(x.getAttribute('data-v')) <= val);
+      });
+      $('starTip').textContent = val + '.0 分';
+    };
+  });
+
+  var ta = $('rBody');
+  ta.oninput = function () { $('rCount').textContent = ta.value.length + ' 字'; };
+  ta.dispatchEvent(new Event('input'));
+  $('btnSubmit').onclick = function () {
+    var body = ta.value.trim();
+    if (body.length > 0 && body.length < 5) { toast('再多写几个字吧（至少 5 个字），或者一个字都不写只打分'); return; }
+    $('btnSubmit').disabled = true;
+    api('/api/reviews', { method: 'POST', body: { teacher_id: teacherId, body: body, rating: val } })
+      .then(function () {
+        toast('已发布');
+        return loadMe();
+      })
+      .then(function () { reloadTeacher(); })
+      .catch(function (e) {
+        $('btnSubmit').disabled = false;
+        toast(e.message);
+      });
+  };
+}
+
+function openAuth(which) {
+  $('authMask').classList.add('show');
+  $('liErr').textContent = '';
+  $('rgErr').textContent = '';
+  switchTab(which === 'reg' ? 'reg' : 'login');
+}
+function closeAuth() { $('authMask').classList.remove('show'); }
+
+function switchTab(which) {
+  var isLogin = which !== 'reg';
+  $('tabLogin').classList.toggle('on', isLogin);
+  $('tabReg').classList.toggle('on', !isLogin);
+  $('paneLogin').hidden = !isLogin;
+  $('paneReg').hidden = isLogin;
+  $('authTitle').textContent = isLogin ? '登录' : '注册';
+}
+
+function doLogin() {
+  var name = $('liSid').value.trim(), pwd = $('liPwd').value;
+  if (!name || !pwd) { $('liErr').textContent = '昵称和密码都要填'; return; }
+  var btn = $('btnLogin');
+  btn.disabled = true;
+  api('/api/auth/login', { method: 'POST', body: { nickname: name, password: pwd } }).then(function (d) {
+    var oldScope = accountScopeOf(token());
+    migrateAccountLocal(oldScope, accountScopeOf(d.token));
+    setToken(d.token);
+    state.me = d.user;
+    state.authError = false;
+    renderUser();
+    closeAuth();
+    toast('欢迎回来，' + d.user.nickname);
+    return loadMe();
+  }).then(function () {
+    btn.disabled = false;
+    if (state.current) renderForm(state.current.id);
+    var pending = '';
+    try { pending = localStorage.getItem('dw_fb_pending') || ''; } catch (e) {}
+    if (pending) {
+      try { localStorage.removeItem('dw_fb_pending'); } catch (e) {}
+      setTimeout(function () { openFeedback(pending); }, 80);
+    }
+  }).catch(function (e) {
+    btn.disabled = false;
+    $('liErr').textContent = e.message;
+  });
+}
+
+function doRegister() {
+  var payload = {
+    nickname: $('rgNick').value.trim(),
+    password: $('rgPwd').value
+  };
+  if (!payload.nickname || !payload.password) {
+    $('rgErr').textContent = '昵称和密码都要填';
+    return;
+  }
+  var btn = $('btnReg');
+  btn.disabled = true;
+  api('/api/auth/register', { method: 'POST', body: payload }).then(function (d) {
+    var oldScope = accountScopeOf(token());
+    migrateAccountLocal(oldScope, accountScopeOf(d.token));
+    setToken(d.token);
+    state.me = d.user;
+    state.authError = false;
+    renderUser();
+    closeAuth();
+    toast('注册成功，欢迎 ' + d.user.nickname);
+    return loadMe();
+  }).then(function () {
+    btn.disabled = false;
+    if (state.current) renderForm(state.current.id);
+  }).catch(function (e) {
+    btn.disabled = false;
+    $('rgErr').textContent = e.message;
+  });
+}
+
+function openAdd() {
+  if (!state.me) { openAuth('login'); return; }
+  if (state.me.status !== 'active') { toast('账号已被限制，暂时不能添加老师'); return; }
+  $('adErr').textContent = '';
+  $('addMask').classList.add('show');
+}
+
+function doAddTeacher() {
+  var name = $('adName').value.trim(), subject = $('adSub').value.trim();
+  if (name.length < 2) { $('adErr').textContent = '姓名至少 2 个字'; return; }
+  var btn = $('btnAdd');
+  btn.disabled = true;
+  api('/api/teachers', { method: 'POST', body: { name: name, subject: subject } }).then(function (d) {
+    btn.disabled = false;
+    $('addMask').classList.remove('show');
+    $('adName').value = ''; $('adSub').value = '';
+    toast(d.message || '已添加');
+    return loadTeachers();
+  }).catch(function (e) {
+    btn.disabled = false;
+    $('adErr').textContent = e.message;
+  });
+}
+
+function openMembers() {
+  if (!state.me || !state.me.is_admin) { toast('只有管理员能看'); return; }
+  show('view-users');
+  $('userList').innerHTML = '<div class="empty">加载中…</div>';
+  api('/api/users').then(function (d) {
+    renderMembers(d.users || []);
+  }).catch(function (e) {
+    $('userList').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  });
+}
+
+function renderMembers(us) {
+  var box = $('userList');
+  if (!us.length) { box.innerHTML = '<div class="empty">还没有成员</div>'; return; }
+  box.innerHTML = us.map(function (u) {
+    var self = state.me && u.id === state.me.id;
+    return '<div class="mline">' +
+      '<span class="who">' + esc(u.nickname) + '</span>' + seqTag(u.seq) +
+      (u.is_admin ? '<span class="badge">管理员</span>' : '') +
+      (u.status === 'banned' ? '<span class="badge" style="background:#fed7d7;color:#742a2a">已限制</span>' : '') +
+      '<span class="when">' + fmtTime(u.created_at) + '</span>' +
+      '<button class="ghost sm" data-resetpw="' + u.id + '">重置密码</button>' +
+      (self ? '' : '<button class="del" data-deluser="' + u.id + '">删除账号</button>') +
+      '</div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('[data-resetpw]'), function (b) {
+    b.onclick = function () {
+      var pw = prompt('给这个账号设置新密码（至少 8 位），设好后告诉本人：');
+      if (pw === null) return;
+      if (String(pw).length < 8) { toast('至少 8 位'); return; }
+      api('/api/users/' + b.getAttribute('data-resetpw') + '/password', { method: 'POST', body: { password: String(pw) } })
+        .then(function () { toast('密码已重置'); })
+        .catch(function (e) { toast(e.message); });
+    };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-deluser]'), function (b) {
+    b.onclick = function () {
+      if (!confirm('删除这个账号？他发过的评价和回复会一起删掉。')) return;
+      api('/api/users/' + b.getAttribute('data-deluser'), { method: 'DELETE' })
+        .then(function () { toast('已删除'); return loadTeachers(); })
+        .then(openMembers)
+        .catch(function (e) { toast(e.message); });
+    };
+  });
+}
+
+function openReport(reviewId) {
+  state.reportId = reviewId;
+  $('rpErr').textContent = '';
+  $('rpReason').value = '';
+  $('rpMask').classList.add('show');
+}
+
+function submitReport() {
+  if (!state.reportId) return;
+  var reason = $('rpReason').value.trim();
+  if (!reason) { $('rpErr').textContent = '写一下理由'; return; }
+  var btn = $('rpSubmit');
+  btn.disabled = true;
+  api('/api/reports', { method: 'POST', body: { review_id: state.reportId, reason: reason } })
+    .then(function () {
+      btn.disabled = false;
+      $('rpMask').classList.remove('show');
+      toast('已提交，管理员会处理');
+    })
+    .catch(function (e) {
+      btn.disabled = false;
+      $('rpErr').textContent = e.message;
+    });
+}
+
+function openFeedback(preset) {
+  if (!state.me) {
+    try { if (preset) localStorage.setItem('dw_fb_pending', preset); } catch (e) {}
+    openAuth('login');
+    return;
+  }
+  try { localStorage.removeItem('dw_fb_pending'); } catch (e) {}
+  $('fbErr').textContent = '';
+  $('fbBody').value = preset || '';
+  $('fbMask').classList.add('show');
+}
+
+function submitFeedback() {
+  var text = $('fbBody').value.trim();
+  if (!text) { $('fbErr').textContent = '写点内容再提交'; return; }
+  var btn = $('fbSubmit');
+  btn.disabled = true;
+  api('/api/feedback', { method: 'POST', body: { body: text } })
+    .then(function (d) {
+      btn.disabled = false;
+      $('fbMask').classList.remove('show');
+      toast(d.message || '收到了，谢谢');
+    })
+    .catch(function (e) {
+      btn.disabled = false;
+      $('fbErr').textContent = e.message;
+    });
+}
+
+function openFeedbackBox() {
+  if (!state.me || !state.me.is_admin) { toast('只有管理员能看'); return; }
+  show('view-feedback');
+  $('fbList').innerHTML = '<div class="empty">加载中…</div>';
+  api('/api/feedback').then(function (d) {
+    var rows = d.feedback || [];
+    if (!rows.length) { $('fbList').innerHTML = '<div class="empty">还没有反馈</div>'; loadReports(); return; }
+    $('fbList').innerHTML = rows.map(function (f) {
+      var rep = (f.replies || []).map(function (q) {
+        return '<div class="reply"><span class="who">' + esc(q.nickname || (q.from_user ? '用户' : '管理员')) + '</span>' +
+          (q.from_user
+            ? '<span class="badge">用户追问</span>'
+            : '<span class="badge" style="background:#c6f6d5;color:#22543d">管理员</span>') +
+          '<span class="when">' + fmtTime(q.created_at) + '</span>' +
+          '<p>' + esc(q.body) + '</p></div>';
+      }).join('');
+      return '<div class="mline" style="align-items:flex-start;flex-direction:column;gap:6px">' +
+        '<div style="width:100%"><span class="who">' + esc(f.nickname || '已注销') + '</span>' + seqTag(f.seq) +
+        '<span class="when">' + fmtTime(f.created_at) + ' · #' + f.id + '</span>' +
+        '<span class="badge">' + (f.status === 'replied' ? '已回复' : '待处理') + '</span>' +
+        wishBadge(f.body) +
+        (f.scored ? '<span class="badge" style="background:#c6f6d5;color:#22543d">已加分</span>' : '') +
+        (f.tickets_granted ? '<span class="badge" style="background:#e9d8fd;color:#553c9a">已发 ' + f.tickets_granted + ' 张券</span>' : '') + '</div>' +
+        '<p style="font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word;width:100%">' + esc(fbText(f.body)) + '</p>' +
+        (rep ? '<div class="replies" style="width:100%">' + rep + '</div>' : '') +
+        '<div class="replybox" style="width:100%">' +
+        '<input maxlength="500" placeholder="回复这条反馈…" data-fbreplyinput="' + f.id + '">' +
+        '<button class="ghost sm" data-fbreply="' + f.id + '">回复</button>' +
+        (!f.scored ? '<button class="ghost sm" data-fbbonus="' + f.id + '" data-who="' + esc(f.nickname || '已注销') + '">+2 贡献</button>' : '') +
+        (!f.tickets_granted ? '<button class="ghost sm" data-fbticket="' + f.id + '" data-who="' + esc(f.nickname || '已注销') + '">发兑换券</button>' : '') +
+        '<button class="del" data-delfb="' + f.id + '">删除</button></div>' +
+        '</div>';
+    }).join('');
+
+    Array.prototype.forEach.call($('fbList').querySelectorAll('[data-delfb]'), function (b) {
+      b.onclick = function () {
+        if (!confirm('把这条反馈移到回收站？对话记录会保留，之后可以恢复。')) return;
+        api('/api/feedback/' + b.getAttribute('data-delfb'), { method: 'DELETE' })
+          .then(function () { toast('已移到回收站'); openFeedbackBox(); })
+          .catch(function (e) { toast(e.message); });
+      };
+    });
+    Array.prototype.forEach.call($('fbList').querySelectorAll('[data-fbreply]'), function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-fbreply');
+        var input = $('fbList').querySelector('[data-fbreplyinput="' + id + '"]');
+        var text = input.value.trim();
+        if (!text) { toast('写点内容再回复'); return; }
+        b.disabled = true;
+        api('/api/feedback/' + id + '/reply', { method: 'POST', body: { body: text } })
+          .then(function () { toast('已回复，用户会在消息里看到'); openFeedbackBox(); })
+          .catch(function (e) { b.disabled = false; toast(e.message); });
+      };
+    });
+    Array.prototype.forEach.call($('fbList').querySelectorAll('[data-fbbonus]'), function (b) {
+      b.onclick = function () {
+        // 加分不可撤回（bonus_log 一条记录只算一次），跟 App 一样先确认
+        if (!confirm('给「' + (b.getAttribute('data-who') || '这位用户') + '」加 2 分贡献？加了不能撤回。')) return;
+        b.disabled = true;
+        api('/api/bonus', { method: 'POST', body: { kind: 'feedback', id: Number(b.getAttribute('data-fbbonus')), points: 2 } })
+          .then(function (d) { toast(d.message || '已加 2 分'); openFeedbackBox(); })
+          .catch(function (e) { b.disabled = false; toast(e.message); });
+      };
+    });
+    Array.prototype.forEach.call($('fbList').querySelectorAll('[data-fbticket]'), function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-fbticket');
+        var who = b.getAttribute('data-who') || '这位用户';
+        var n = prompt('给「' + who + '」发多少张兑换券？（1-100）', '1');
+        if (n === null) return;
+        n = Number(n);
+        if (!(n >= 1 && n <= 100) || Math.floor(n) !== n) { toast('数量要填 1-100 的整数'); return; }
+        var reason = prompt('发放理由（可留空，默认“反馈奖励”）', '反馈奖励');
+        if (reason === null) return;
+        if (!confirm('给「' + who + '」发 ' + n + ' 张兑换券？每条反馈只能发一次，不能撤回。')) return;
+        b.disabled = true;
+        api('/api/feedback/' + id + '/tickets', { method: 'POST', body: { amount: n, reason: reason } })
+          .then(function (d) { toast(d.message || '已发放'); openFeedbackBox(); })
+          .catch(function (e) { b.disabled = false; toast(e.message); });
+      };
+    });
+  }).catch(function (e) {
+    $('fbList').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  });
+  loadReports();
+  loadBin();
+}
+
+function loadReports() {
+  $('rpList').innerHTML = '<div class="empty">加载中…</div>';
+  api('/api/reports').then(function (d) {
+    var rows = d.reports || [];
+    if (!rows.length) { $('rpList').innerHTML = '<div class="empty">没有待处理举报</div>'; return; }
+    $('rpList').innerHTML = rows.map(function (r) {
+      var rep = (r.replies || []).map(function (q) {
+        return '<div class="reply"><span class="who">' + esc(q.nickname || '管理员') + '</span>' +
+          '<span class="badge" style="background:#c6f6d5;color:#22543d">管理员</span>' +
+          '<span class="when">' + fmtTime(q.created_at) + '</span>' +
+          '<p>' + esc(q.body) + '</p></div>';
+      }).join('');
+      return '<div class="mline" style="align-items:flex-start;flex-direction:column;gap:6px">' +
+        '<div style="width:100%"><span class="who">' + esc(r.teacher_name || '（老师已删除）') + '</span>' +
+        '<span class="when">' + fmtTime(r.created_at) + ' · 举报人 ' + esc(r.reporter || '已注销') + ' · #' + r.id + '</span></div>' +
+        '<p style="font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word;width:100%;color:#4a5568">' + esc(r.review_body || '（评价已删除）') + '</p>' +
+        '<div class="mini" style="width:100%">理由：' + esc(r.reason || '未填') + '</div>' +
+        (rep ? '<div class="replies" style="width:100%">' + rep + '</div>' : '') +
+        '<div class="replybox" style="width:100%">' +
+        '<input maxlength="500" placeholder="回复举报人…" data-rpreplyinput="' + r.id + '">' +
+        '<button class="ghost sm" data-rpreply="' + r.id + '">回复</button>' +
+        (r.scored ? '' : '<button class="ghost sm" data-bonusreport="' + r.id + '" data-who="' + esc(r.reporter || '已注销') + '">+1.5 贡献</button>') +
+        '<button class="ghost sm" data-donereport="' + r.id + '">处理完</button></div>' +
+        '</div>';
+    }).join('');
+    Array.prototype.forEach.call($('rpList').querySelectorAll('[data-rpreply]'), function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-rpreply');
+        var input = $('rpList').querySelector('[data-rpreplyinput="' + id + '"]');
+        var text = input.value.trim();
+        if (!text) { toast('写点内容再回复'); return; }
+        b.disabled = true;
+        api('/api/reports/' + id + '/reply', { method: 'POST', body: { body: text } })
+          .then(function () { toast('已回复，举报人会在消息里看到'); loadReports(); })
+          .catch(function (e) { b.disabled = false; toast(e.message); });
+      };
+    });
+    Array.prototype.forEach.call($('rpList').querySelectorAll('[data-bonusreport]'), function (b) {
+      b.onclick = function () {
+        // 同上：一次举报只加一次分，点了就回不去，先问一句
+        if (!confirm('给「举报人 ' + (b.getAttribute('data-who') || '已注销') + '」加 1.5 分贡献？加了不能撤回。')) return;
+        b.disabled = true;
+        api('/api/bonus', { method: 'POST', body: { kind: 'report', id: Number(b.getAttribute('data-bonusreport')), points: 1.5 } })
+          .then(function (d) { toast(d.message || '已加 1.5 分'); loadReports(); })
+          .catch(function (e) { b.disabled = false; toast(e.message); });
+      };
+    });
+    Array.prototype.forEach.call($('rpList').querySelectorAll('[data-donereport]'), function (b) {
+      b.onclick = function () {
+        api('/api/reports/' + b.getAttribute('data-donereport'), { method: 'DELETE' })
+          .then(function () { toast('已移到回收站'); loadReports(); loadBin(); })
+          .catch(function (e) { toast(e.message); });
+      };
+    });
+  }).catch(function (e) {
+    $('rpList').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  });
+}
+
+/* 回收站：删掉的反馈（status=deleted）和已处理的举报（status=done）合并显示，按时间倒序 */
+function loadBin() {
+  $('binList').innerHTML = '<div class="empty">加载中…</div>';
+  Promise.all([api('/api/feedback?bin=1'), api('/api/reports?bin=1')]).then(function (a) {
+    var fb = (a[0] && a[0].feedback || []).filter(function (x) { return x.status === 'deleted'; })
+      .map(function (x) { x._kind = 'fb'; return x; });
+    var rp = (a[1] && a[1].reports || []).filter(function (x) { return x.status === 'done'; })
+      .map(function (x) { x._kind = 'rp'; return x; });
+    var all = fb.concat(rp).sort(function (x, y) { return (y.created_at || 0) - (x.created_at || 0); });
+    if (!all.length) { $('binList').innerHTML = '<div class="empty">回收站是空的</div>'; return; }
+    $('binList').innerHTML = all.map(function (x) {
+      var head, body, sub;
+      if (x._kind === 'fb') {
+        head = '<span class="who">' + esc(x.nickname || '已注销') + '</span>' + seqTag(x.seq) +
+          '<span class="badge" style="background:#bee3f8;color:#2b6cb0">' + (isWish(x.body) ? '许愿' : '反馈') + '</span>' +
+          '<span class="when">' + fmtTime(x.created_at) + ' · #' + x.id + '</span>';
+        body = fbText(x.body || '');
+        sub = '已删除的反馈，恢复后回到反馈箱';
+      } else {
+        head = '<span class="who">' + esc(x.teacher_name || '（老师已删除）') + '</span>' +
+          '<span class="badge" style="background:#fed7d7;color:#c53030">举报</span>' +
+          '<span class="when">' + fmtTime(x.created_at) + ' · 举报人 ' + esc(x.reporter || '已注销') + ' · #' + x.id + '</span>';
+        body = x.review_body || '（评价已删除）';
+        sub = '理由：' + esc(x.reason || '未填');
+      }
+      return '<div class="mline" style="align-items:flex-start;flex-direction:column;gap:6px">' +
+        '<div style="width:100%">' + head + '</div>' +
+        '<p style="font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word;width:100%;color:#4a5568">' + esc(body) + '</p>' +
+        '<div class="mini" style="width:100%">' + sub + '</div>' +
+        '<div style="width:100%"><button class="ghost sm" data-restore="' + x._kind + ':' + x.id + '">↩ 恢复</button></div>' +
+        '</div>';
+    }).join('');
+    Array.prototype.forEach.call($('binList').querySelectorAll('[data-restore]'), function (b) {
+      b.onclick = function () {
+        var v = b.getAttribute('data-restore').split(':');
+        var kind = v[0], id = v[1];
+        b.disabled = true;
+        api('/api/' + (kind === 'fb' ? 'feedback/' : 'reports/') + id + '/restore', { method: 'POST' })
+          .then(function () { toast('已恢复'); openFeedbackBox(); })
+          .catch(function (e) { b.disabled = false; toast(e.message); });
+      };
+    });
+  }).catch(function (e) {
+    $('binList').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  });
+}
+
+/* ---------------- 事件绑定 ---------------- */
+$('tabLogin').onclick = function () { switchTab('login'); };
+$('tabReg').onclick = function () { switchTab('reg'); };
+$('authClose').onclick = closeAuth;
+$('btnLogin').onclick = doLogin;
+$('btnReg').onclick = doRegister;
+$('addClose').onclick = function () { $('addMask').classList.remove('show'); };
+$('btnAdd').onclick = doAddTeacher;
+$('btnAddTeacher').onclick = openAdd;
+$('btnMine').onclick = function () { location.href = 'index.html#/me'; };
+$('btnReload').onclick = function () {
+  loadTeachers();
+  loadMe();
+  toast('已刷新');
+};
+$('btnFeedback').onclick = function () { openFeedback(); };
+$('btnFeedbackBox').onclick = openFeedbackBox;
+$('fbClose').onclick = function () { $('fbMask').classList.remove('show'); };
+$('fbSubmit').onclick = submitFeedback;
+$('btnBack4').onclick = function () { backToList(); };
+$('btnPwd').onclick = function () {
+  var oldPw = $('pwOld').value, newPw = $('pwNew').value;
+  if (!oldPw || !newPw) { $('pwErr').textContent = '原密码和新密码都要填'; return; }
+  if (newPw.length < 8) { $('pwErr').textContent = '新密码至少 8 位'; return; }
+  var b = $('btnPwd');
+  b.disabled = true;
+  api('/api/me/password', { method: 'POST', body: { old: oldPw, new: newPw } })
+    .then(function (d) {
+      var oldScope = accountScopeOf(token());
+      migrateAccountLocal(oldScope, accountScopeOf(d.token));
+      setToken(d.token);
+      $('pwdMask').classList.remove('show');
+      $('pwOld').value = '';
+      $('pwNew').value = '';
+      $('pwErr').textContent = '';
+      toast('密码已修改');
+    })
+    .catch(function (e) { $('pwErr').textContent = e.message; })
+    .then(function () { b.disabled = false; });
+};
+$('pwdClose').onclick = function () { $('pwdMask').classList.remove('show'); };
+$('rpClose').onclick = function () { $('rpMask').classList.remove('show'); };
+$('rpSubmit').onclick = submitReport;
+$('btnBack3').onclick = function () { backToList(); };
+$('btnBack').onclick = function () { backToList(); };
+$('liPwd').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAuth(); $('addMask').classList.remove('show'); } });
+
+/* 浏览器/手机返回键：从老师详情回到列表，而不是直接离开页面 */
+window.addEventListener('popstate', function (ev) {
+  if (ev.state && ev.state.dwRateDetail) {
+    detailPushed = true;
+    openTeacher(ev.state.dwRateDetail);
+  } else {
+    detailPushed = false;
+    showList();
+  }
+});
+
+/* ---------------- 启动 ---------------- */
+renderUser();
+/* 2.5.0：消息/我的评价直达某位老师（?t=老师id&r=评价id） */
+var __urlParams = new URLSearchParams(location.search);
+var __deepT = __urlParams.get('t');
+var __deepR = __urlParams.get('r');
+var __fbFromLab = __urlParams.get('from') === 'lab';
+var __fbExp = __urlParams.get('exp') || '';
+syncSortDir();
+loadMe().then(function () { return loadTeachers(); }).then(function () {
+  if (!__deepT || !/^\d+$/.test(__deepT)) return;
+  return openTeacher(Number(__deepT), true).then(function () {
+    if (!__deepR) return;
+    var el = document.querySelector('[data-review="' + __deepR + '"]');
+    if (el) el.scrollIntoView({ block: 'center' });
+  });
+}).then(function () {
+  if (!__fbFromLab) return;
+  var preset = '【来自大物实验页】\n页面：' + (__fbExp || '大物实验') + '\n';
+  openFeedback(preset);
+});
+/* 另一个标签页登录/退出时，别继续显示上一个账号的缓存 */
+window.addEventListener('storage', function (e) { if (!e || e.key === TOKEN_KEY) location.reload(); });
+</script>
+</body>
+</html>

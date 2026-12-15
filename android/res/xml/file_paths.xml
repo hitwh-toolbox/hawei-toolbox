@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path name="books" path="books/" />
+    <external-files-path name="courseware" path="课件/" />
+    <external-files-path name="update" path="update/" />
+    <cache-path name="update_cache" path="update/" />
+    <!-- 内嵌网页里下载的资料（PDF / zip / 课件），见 WebPage 的 download 分支 -->
+    <external-files-path name="download" path="download/" />
+    <!-- 下载管理批量转发：临时打包的 zip（见 DownloadPage） -->
+    <cache-path name="share" path="share/" />
+    <!-- 实验曲线导出的 A4 PDF（见 ChartPdf） -->
+    <external-files-path name="exports" path="导出/" />
+    <!-- 扫码进课堂：系统相机拍的二维码原图（见 YktQr） -->
+    <cache-path name="qr" path="qr/" />
+    <!-- 视频下载：Android 9 及以下保存到公共 Movies/哈威工具箱 后，用 FileProvider 打开 -->
+    <external-path name="movies" path="Movies/哈威工具箱/" />
+</paths>

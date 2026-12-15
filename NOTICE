@@ -1,0 +1,30 @@
+哈威工具箱
+Copyright 2026 jumaoQAQ and contributors
+
+The source code in this repository is licensed under the Apache License,
+Version 2.0 (see LICENSE).
+
+Excluded materials
+------------------
+Third-party textbooks, course handouts, experiment reports, the original
+`web/books` PDF directory, teaching/material images, third-party software
+screenshots, personal payment QR codes, third-party service logos, and other
+teaching materials that are not authored by this project are NOT part of this
+source snapshot and are NOT licensed under the Apache License, Version 2.0.
+They remain the property of their respective authors and rights holders.
+
+Third-party open-source components
+----------------------------------
+These components retain their own licenses:
+
+- Chart.js (web/libs/chart.umd.js) - MIT License
+- html2canvas (web/libs/html2canvas.min.js) - MIT License
+- MathJax (web/libs/tex-svg.js) - Apache License 2.0
+- AndroidX, Material Components, and other artifacts under
+  android/libs/pkgs/ - their respective licenses
+
+Project-specific icons, launcher assets, and UI resources are included as
+application source. Removed third-party or personal assets are replaced by
+neutral placeholders where the build requires a resource. If you are a rights
+holder and believe an asset was included in error, please open an issue so it
+can be reviewed.

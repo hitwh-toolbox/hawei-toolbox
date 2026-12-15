@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只给这几个校内站点开明文 HTTP（2ketang 的 443 端口是关的，只能走 http）。
+     其余域名仍然强制 HTTPS，不整体放开 usesCleartextTraffic。 -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">2ketang.hitwh.edu.cn</domain>
+        <domain includeSubdomains="true">hitwh.edu.cn</domain>
+    </domain-config>
+</network-security-config>

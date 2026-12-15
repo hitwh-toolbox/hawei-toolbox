@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.jumaoqaq.toolbox.app"
+    >
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 小更新自动装：拉起系统安装界面需要声明（用户首次要授权「允许安装未知应用」） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 生成长图要写相册；Android 10 起走 MediaStore，不再需要这个权限 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <!-- 雨课堂截止提醒：13+ 要运行时申请，31+ 精确闹钟要这个声明（用户可在系统设置关掉，
+         关掉时回退非精确闹钟，见 YktReminder） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 2.6.9 起提醒可选「仅震动 / 声音+震动 / 强提醒」，需要震动权限 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 重启后把已排好的截止提醒重新挂上（AlarmManager 的闹钟重启即清空） -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 视频下载：前台服务 + Android 14 的 dataSync 类型 -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Android 11+ 包可见性：不声明这两段，resolveActivity 会误判成「没有相机应用」 -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/AppTheme"
+        android:hardwareAccelerated="true"
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 持续震动通知上的「停止震动」：透明 Activity，点一下立即停震并关通知 -->
+        <activity
+            android:name=".YktStopActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- 截止提醒的闹钟到点：发通知。exported=false，只有本 App 的闹钟进得来 -->
+        <receiver
+            android:name=".YktReminderReceiver"
+            android:exported="false" />
+
+        <!-- 解锁手机视为用户已经看到提醒，停掉持续震动 -->
+        <receiver
+            android:name=".YktUnlockReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.USER_PRESENT" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 开机 / 本 App 更新完：把上次排好的截止提醒重新挂上（见 YktBootReceiver） -->
+        <receiver
+            android:name=".YktBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 课本 PDF：App 内下载后用它把文件分享给阅读器 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="dev.jumaoqaq.toolbox.app.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- 视频链接下载：前台服务保证退到后台也能继续 -->
+        <service
+            android:name=".VideoDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+    </application>
+</manifest>

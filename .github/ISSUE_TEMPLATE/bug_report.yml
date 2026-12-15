@@ -1,0 +1,36 @@
+name: 问题报告 / Bug report
+description: 报告可复现的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿在此填写密码、令牌、用户数据、签名密钥或可直接利用的漏洞细节。安全问题请按 SECURITY.md 私下报告。
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述
+      description: 发生了什么，期望是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: 浏览器/系统/设备/版本
+  - type: textarea
+    id: logs
+    attributes:
+      label: 补充信息
+      description: 可贴脱敏后的日志或截图；不要贴真实用户数据。

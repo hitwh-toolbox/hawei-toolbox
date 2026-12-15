@@ -1,0 +1,38 @@
+# 本地凭据与签名密钥（绝不提交）
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+.env
+.dev.vars
+*.dev.vars
+
+# 构建产物与部署缓存
+android/build/
+android/hawei-native.apk
+android/*.idsig
+*.apk
+*.aab
+*.ipa
+backend/backups/
+wrangler.toml
+node_modules/
+.wrangler/
+__pycache__/
+*.pyc
+
+# 不随源码分发的教学资料
+web/books/
+web/app.apk
+web/images/*
+!web/images/icon192.png
+!web/images/icon512.png
+backend/d1/04_seed.sql
+backend/d1/04b_seed_simple.sql
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
