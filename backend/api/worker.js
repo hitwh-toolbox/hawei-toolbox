@@ -76,6 +76,7 @@ async function route(req, env) {
   await maybeSettleMonthlyTitles(env);
 
   if (p === '/api/config' && m === 'GET') return publicConfig(env);
+  if (p === '/api/announcement' && m === 'GET') return publicAnnouncement(env);
 
   // 雨课堂题图代理：App 直连雨课堂 CDN 在部分运营商网络下会整批卡死，
   // 走 CF 边缘中转（路径干净 + edge 缓存，题图是静态资源）
@@ -95,6 +96,7 @@ let titleHit = p.match(/^\/api\/titles\/(\d+)\/redeem$/);
 if (titleHit && m === 'POST') return redeemTitle(req, env, Number(titleHit[1]));
 if (p === '/api/staff/titles' && m === 'GET') return staffListTitles(req, env);
 if (p === '/api/staff/title' && m === 'POST') return staffSaveTitle(req, env);
+if (p === '/api/staff/announcement' && m === 'POST') return saveAnnouncement(req, env);
 
   if (p === '/api/teachers/duplicates' && m === 'GET') return teacherDuplicates(req, env);
   if (p === '/api/teachers' && m === 'GET') return listTeachers(req, env, url.searchParams.get('sort'), url.searchParams.get('dir'));
@@ -170,6 +172,8 @@ if (p === '/api/staff/title' && m === 'POST') return staffSaveTitle(req, env);
   // ---- 想法投票（2.8.13，首页「大家来投票」）----
   if (p === '/api/ideas' && m === 'GET') return listIdeas(req, env);
   if (p === '/api/ideas' && m === 'POST') return createIdea(req, env);
+  hit = p.match(/^\/api\/idea\/image\/([a-f0-9]{16,64})$/);
+  if (hit && m === 'GET') return ideaImage(env, hit[1]);
   hit = p.match(/^\/api\/ideas\/(\d+)\/vote$/);
   if (hit && m === 'POST') return voteIdea(req, env, Number(hit[1]));
   hit = p.match(/^\/api\/ideas\/(\d+)\/close$/);
@@ -5647,6 +5651,93 @@ function withCors(req, env, res) {
 
 /* ------------------------------ 想法投票（2.8.13） ----------------------------- */
 
+// 管理员从 App 发的公告：单行表，enabled=0 表示管理员已关闭；没有行时由网站静态文件兜底。
+let announcementReady = false;
+async function ensureAnnouncementTable(env) {
+  if (announcementReady) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS site_announcement (
+       id INTEGER PRIMARY KEY CHECK (id = 1),
+       announce_id TEXT NOT NULL DEFAULT '',
+       enabled INTEGER NOT NULL DEFAULT 0,
+       title TEXT NOT NULL DEFAULT '',
+       body TEXT NOT NULL DEFAULT '',
+       updated_at INTEGER NOT NULL,
+       updated_by INTEGER
+     )`
+  ).run();
+  announcementReady = true;
+}
+
+async function publicAnnouncement(env) {
+  await ensureAnnouncementTable(env);
+  const row = await env.DB.prepare(
+    'SELECT announce_id, enabled, title, body, updated_at FROM site_announcement WHERE id=1'
+  ).first();
+  if (!row) return json({ ok: true, managed: false });
+  return json({
+    ok: true,
+    managed: true,
+    enabled: !!row.enabled,
+    id: row.announce_id || '',
+    title: row.title || '',
+    body: row.body || '',
+    updated_at: row.updated_at || 0,
+  });
+}
+
+async function saveAnnouncement(req, env) {
+  const u = await requireActive(req, env);
+  if (!u || !u.is_admin) throw new HttpError(403, 'forbidden', '只有管理员能发公告');
+  await ensureAnnouncementTable(env);
+  const b = await body(req);
+  const action = String((b && b.action) || 'send');
+  const now = Date.now();
+  if (action === 'disable') {
+    const cur = await env.DB.prepare(
+      'SELECT announce_id FROM site_announcement WHERE id=1'
+    ).first();
+    if (cur) {
+      await env.DB.prepare(
+        'UPDATE site_announcement SET enabled=0, updated_at=?, updated_by=? WHERE id=1'
+      ).bind(now, u.id).run();
+    } else {
+      await env.DB.prepare(
+        'INSERT INTO site_announcement (id, announce_id, enabled, title, body, updated_at, updated_by) ' +
+        "VALUES (1,'',0,'','',?,?)"
+      ).bind(now, u.id).run();
+    }
+    await auditStaff(env, req, u, 'disable_announcement', 'site_announcement', '1', '关闭公告', {
+      after: { enabled: false },
+    });
+    return json({ ok: true, managed: true, enabled: false });
+  }
+  if (action !== 'send') throw new HttpError(400, 'bad_action', '公告操作不对');
+  const title = String((b && b.title) || '').trim();
+  const text = String((b && b.body) || '').trim();
+  if (title.length < 2 || title.length > 80) {
+    throw new HttpError(400, 'bad_title', '公告标题写 2–80 个字');
+  }
+  if (text.length < 1 || text.length > 3000) {
+    throw new HttpError(400, 'bad_body', '公告正文写 1–3000 个字');
+  }
+  await limit(env, 'announcement:' + u.id, 20, 3600);
+  const announceId = 'app-' + now + '-' + toHex(crypto.getRandomValues(new Uint8Array(4)));
+  await env.DB.prepare(
+    'INSERT INTO site_announcement (id, announce_id, enabled, title, body, updated_at, updated_by) ' +
+    'VALUES (1,?,1,?,?,?,?) ' +
+    'ON CONFLICT(id) DO UPDATE SET announce_id=excluded.announce_id, enabled=1, title=excluded.title, ' +
+    'body=excluded.body, updated_at=excluded.updated_at, updated_by=excluded.updated_by'
+  ).bind(announceId, title, text, now, u.id).run();
+  await auditStaff(env, req, u, 'send_announcement', 'site_announcement', '1', title, {
+    after: { id: announceId, enabled: true, title, body: text },
+  });
+  return json({
+    ok: true, managed: true, enabled: true, id: announceId,
+    title, body: text, updated_at: now,
+  });
+}
+
 // 两张表懒建：和 avatars 一样，第一次用到自己长出来，线上不用手进 D1 控制台。
 // 一人一票由 (idea_id, user_id) 主键保证；改票不做，投出去就是最终票。
 let ideaReady = false;
@@ -5687,6 +5778,20 @@ async function ensureIdeaTables(env) {
   await env.DB.prepare(
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_idea_options_sort ON idea_options(idea_id, sort)'
   ).run();
+  // 投票配图：最多 3 张，图片字节单独存，列表只回随机 key。
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS idea_images (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       idea_id INTEGER NOT NULL,
+       img_key TEXT NOT NULL UNIQUE,
+       mime TEXT NOT NULL,
+       bytes BLOB NOT NULL,
+       created_at INTEGER NOT NULL
+     )`
+  ).run();
+  await env.DB.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_idea_images_idea ON idea_images(idea_id)'
+  ).run();
   // 老想法只有 opt_a / opt_b 两列，第一次升级时补进选项表；OR IGNORE 抗并发。
   const now = Date.now();
   await env.DB.prepare(
@@ -5722,6 +5827,15 @@ async function listIdeas(req, env) {
   const mine = await env.DB.prepare(
     'SELECT idea_id, choice FROM idea_votes WHERE user_id=?'
   ).bind(u.id).all();
+  const ids = (list.results || []).map((r) => r.id);
+  let imageRows = [];
+  if (ids.length) {
+    const ir = await env.DB.prepare(
+      'SELECT idea_id, img_key, mime FROM idea_images WHERE idea_id IN (' +
+        ids.map(() => '?').join(',') + ') ORDER BY id ASC'
+    ).bind(...ids).all();
+    imageRows = ir.results || [];
+  }
 
   const omap = {};
   for (const o of (os.results || [])) {
@@ -5732,6 +5846,10 @@ async function listIdeas(req, env) {
   for (const r of (cs.results || [])) cmap[r.idea_id + ':' + r.choice] = r.n;
   const vmap = {};
   for (const r of (mine.results || [])) vmap[r.idea_id] = r.choice;
+  const imap = {};
+  for (const r of imageRows) {
+    (imap[r.idea_id] = imap[r.idea_id] || []).push({ key: r.img_key, mime: r.mime });
+  }
 
   const ideas = (list.results || []).map((r) => {
     const opts = omap[r.id] || [];
@@ -5773,7 +5891,8 @@ async function listIdeas(req, env) {
       })),
       a_count: show ? (counts[0] || 0) : null,
       b_count: show ? (counts[1] || 0) : null,
-      total: show ? total : null
+      total: show ? total : null,
+      images: (imap[r.id] || []).slice(0, 3)
     };
   });
   return json({
@@ -5868,6 +5987,7 @@ async function createIdea(req, env) {
   if (new Set(labels).size !== labels.length) {
     throw new HttpError(400, 'dup_option', '选项不能重复');
   }
+  const imgs = feedbackImages(b && b.images);
   await limit(env, 'idea_new:' + u.id, 20, 3600);
   const now = Date.now();
   const r = await env.DB.prepare(
@@ -5889,10 +6009,43 @@ async function createIdea(req, env) {
     await env.DB.prepare('DELETE FROM ideas WHERE id=?').bind(ideaId).run().catch(() => {});
     throw e;
   }
+  if (imgs.length) {
+    try {
+      for (const im of imgs) {
+        const key = toHex(crypto.getRandomValues(new Uint8Array(16)));
+        await env.DB.prepare(
+          'INSERT INTO idea_images (idea_id, img_key, mime, bytes, created_at) VALUES (?,?,?,?,?)'
+        ).bind(ideaId, key, im.mime, im.bytes, now).run();
+      }
+    } catch (e) {
+      await env.DB.prepare('DELETE FROM idea_images WHERE idea_id=?').bind(ideaId).run().catch(() => {});
+      await env.DB.prepare('DELETE FROM idea_options WHERE idea_id=?').bind(ideaId).run().catch(() => {});
+      await env.DB.prepare('DELETE FROM ideas WHERE id=?').bind(ideaId).run().catch(() => {});
+      throw e;
+    }
+  }
   await auditStaff(env, req, u, 'create_idea', 'ideas', ideaId, title, {
-    after: { title, options: labels, status: 'open' },
+    after: { title, options: labels, status: 'open', images: imgs.length },
   });
   return json({ ok: true, id: ideaId });
+}
+
+async function ideaImage(env, key) {
+  await ensureIdeaTables(env);
+  const row = await env.DB.prepare(
+    'SELECT mime, bytes FROM idea_images WHERE img_key=?'
+  ).bind(key).first();
+  if (!row) throw new HttpError(404, 'not_found', '图片不存在');
+  let bytes = row.bytes;
+  if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
+  else if (Array.isArray(bytes)) bytes = new Uint8Array(bytes);
+  else if (typeof bytes === 'string') bytes = b64dec(bytes);
+  return new Response(bytes, {
+    headers: {
+      'Content-Type': row.mime || 'image/jpeg',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    },
+  });
 }
 
 async function closeIdea(req, env, id) {
@@ -5921,6 +6074,7 @@ async function deleteIdea(req, env, id) {
   if (!idea) throw new HttpError(404, 'not_found', '这个想法已经不在了');
   await env.DB.prepare('DELETE FROM idea_votes WHERE idea_id=?').bind(id).run();
   await env.DB.prepare('DELETE FROM idea_options WHERE idea_id=?').bind(id).run();
+  await env.DB.prepare('DELETE FROM idea_images WHERE idea_id=?').bind(id).run();
   const r = await env.DB.prepare('DELETE FROM ideas WHERE id=?').bind(id).run();
   if (!r || !r.meta || r.meta.changes !== 1) {
     throw new HttpError(404, 'not_found', '这个想法已经不在了');

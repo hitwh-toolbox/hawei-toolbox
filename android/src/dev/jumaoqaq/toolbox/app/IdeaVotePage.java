@@ -1,6 +1,7 @@
 package dev.jumaoqaq.toolbox.app;
 
 import android.app.Activity;
+import android.net.Uri;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -193,6 +194,22 @@ public class IdeaVotePage {
         chip.setPadding(Ui.dp(a, 9), Ui.dp(a, 3), Ui.dp(a, 9), Ui.dp(a, 3));
         head.addView(chip);
         card.addView(head);
+
+        List<Object> imgs = Net.Json.arr(x, "images");
+        if (!imgs.isEmpty()) {
+            LinearLayout ir = Ui.row(a);
+            ir.setPadding(0, Ui.dp(a, 9), 0, 0);
+            for (int k = 0; k < imgs.size() && k < 3; k++) {
+                String key = Net.Json.str(Net.Json.obj(imgs.get(k)), "key", "");
+                if (key.length() == 0) continue;
+                View th = Img.thumb(a, Net.API + "/api/idea/image/" + key, 88);
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                        Ui.dp(a, 88), Ui.dp(a, 88));
+                ilp.rightMargin = Ui.dp(a, 8);
+                ir.addView(th, ilp);
+            }
+            card.addView(ir);
+        }
 
         if (open && !hasVoted) {
             if (opts.isEmpty()) {
@@ -412,6 +429,64 @@ public class IdeaVotePage {
         title.setHint("比如：首页要不要加夜间模式");
         form.addView(title, gap(a));
 
+        form.addView(label(a, "照片（可选，最多 " + ImgSend.MAX + " 张）"));
+        final List<Uri> picked = new ArrayList<Uri>();
+        final LinearLayout pickRow = Ui.row(a);
+        pickRow.setPadding(0, Ui.dp(a, 9), 0, 0);
+        form.addView(pickRow);
+        final Runnable[] redraw = new Runnable[1];
+        redraw[0] = new Runnable() {
+            @Override
+            public void run() {
+                pickRow.removeAllViews();
+                for (int i = 0; i < picked.size(); i++) {
+                    final int idx = i;
+                    View thumb = ImgSend.preview(a, picked.get(i), 72, new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            picked.remove(idx);
+                            redraw[0].run();
+                        }
+                    });
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            Ui.dp(a, 72), Ui.dp(a, 72));
+                    lp.rightMargin = Ui.dp(a, 8);
+                    pickRow.addView(thumb, lp);
+                }
+                if (picked.size() < ImgSend.MAX) {
+                    TextView addImg = Ui.tv(a, "＋\n图片", 12, Ui.BRAND, true);
+                    addImg.setGravity(Gravity.CENTER);
+                    addImg.setBackground(Ui.stroke(0xFFEAF2FB, 10, 0xFFC9DBF5, 1, a));
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            Ui.dp(a, 72), Ui.dp(a, 72));
+                    addImg.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            host.pickImage(new MainActivity.PickCb() {
+                                @Override
+                                public void pick(Uri uri) {
+                                    if (picked.size() >= ImgSend.MAX) {
+                                        Ui.toast(a, "最多加 " + ImgSend.MAX + " 张图");
+                                        return;
+                                    }
+                                    picked.add(uri);
+                                    redraw[0].run();
+                                }
+                            });
+                        }
+                    });
+                    pickRow.addView(addImg, lp);
+                }
+                TextView count = Ui.tv(a, picked.isEmpty() ? "可附照片，最多 " + ImgSend.MAX + " 张"
+                                : "已选 " + picked.size() + "/" + ImgSend.MAX + " 张，点右上角 ✕ 可删",
+                        11, Ui.TEXT_HINT, false);
+                count.setPadding(Ui.dp(a, 4), 0, 0, 0);
+                pickRow.addView(count, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            }
+        };
+        redraw[0].run();
+
         form.addView(label(a, "选项（至少 2 个，最多 " + MAX_OPTIONS + " 个）"));
         final LinearLayout rows = Ui.column(a);
         form.addView(rows);
@@ -468,12 +543,15 @@ public class IdeaVotePage {
         sv.addView(form, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        Ui.fancyDialog(a, "新想法", sv,
+        final boolean[] publishing = {false};
+        final android.app.Dialog[] dlgRef = new android.app.Dialog[1];
+        dlgRef[0] = Ui.fancyDialog(a, "新想法", sv,
                 new String[]{"取消", "发布"}, new int[]{0, 1},
                 new Ui.GuardedClick[]{null, new Ui.GuardedClick() {
                     @Override
                     public boolean onClick(View v) {
-                        String ti = title.getText().toString().trim();
+                        if (publishing[0]) return false;
+                        final String ti = title.getText().toString().trim();
                         if (ti.length() < 2) {
                             Ui.toast(a, "标题至少写 2 个字");
                             return false;
@@ -482,7 +560,7 @@ public class IdeaVotePage {
                             Ui.toast(a, "标题最多 60 个字");
                             return false;
                         }
-                        List<String> labels = new ArrayList<String>();
+                        final List<String> labels = new ArrayList<String>();
                         for (int i = 0; i < fields.size(); i++) {
                             String s = fields.get(i).getText().toString().trim();
                             if (s.length() == 0) {
@@ -499,35 +577,71 @@ public class IdeaVotePage {
                             Ui.toast(a, "至少需要两个选项");
                             return false;
                         }
-                        try {
-                            JSONArray arr = new JSONArray();
-                            for (String s : labels) arr.put(s);
-                            JSONObject body = new JSONObject();
-                            body.put("title", ti);
-                            body.put("options", arr);
-                            // 旧后端只认 a / b；带上前两个，降级时至少还能存两条
-                            body.put("a", labels.get(0));
-                            body.put("b", labels.get(1));
-                            Net.call("POST", "/api/ideas", body.toString(),
-                                    Account.token(a), new Net.Cb() {
+                        publishing[0] = true;
+                        final List<Uri> sending = new ArrayList<Uri>(picked);
+                        new Thread(new Runnable() {
+                            @Override
+                            public void run() {
+                                String imgJson;
+                                try {
+                                    imgJson = sending.isEmpty() ? ""
+                                            : ImgSend.json(a, sending);
+                                } catch (final Throwable ex) {
+                                    a.runOnUiThread(new Runnable() {
                                         @Override
-                                        public void ok(Object json) {
-                                            Ui.toast(a, "已发布，大家现在就能投");
-                                            again.run();
-                                        }
-
-                                        @Override
-                                        public void fail(String msg) {
-                                            Ui.toast(a, msg);
+                                        public void run() {
+                                            publishing[0] = false;
+                                            Ui.toast(a, ex.getMessage() == null
+                                                    ? "图片处理失败" : ex.getMessage());
                                         }
                                     });
-                        } catch (Exception e) {
-                            Ui.toast(a, "选项没读出来，请重试");
-                            return false;
-                        }
-                        return true;
+                                    return;
+                                }
+                                final String fimg = imgJson;
+                                a.runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        try {
+                                            JSONArray arr = new JSONArray();
+                                            for (String s : labels) arr.put(s);
+                                            JSONObject body = new JSONObject();
+                                            body.put("title", ti);
+                                            body.put("options", arr);
+                                            // 旧后端只认 a / b；带上前两个，降级时至少还能存两条
+                                            body.put("a", labels.get(0));
+                                            body.put("b", labels.get(1));
+                                            if (fimg.length() > 0) {
+                                                body.put("images", new JSONArray(fimg));
+                                            }
+                                            Net.call("POST", "/api/ideas", body.toString(),
+                                                    Account.token(a), new Net.Cb() {
+                                                        @Override
+                                                        public void ok(Object json) {
+                                                            publishing[0] = false;
+                                                            if (dlgRef[0] != null && dlgRef[0].isShowing()) {
+                                                                dlgRef[0].dismiss();
+                                                            }
+                                                            Ui.toast(a, "已发布，大家现在就能投");
+                                                            again.run();
+                                                        }
+
+                                                        @Override
+                                                        public void fail(String msg) {
+                                                            publishing[0] = false;
+                                                            Ui.toast(a, msg);
+                                                        }
+                                                    });
+                                        } catch (Exception e) {
+                                            publishing[0] = false;
+                                            Ui.toast(a, "内容没读出来，请重试");
+                                        }
+                                    }
+                                });
+                            }
+                        }).start();
+                        return false;
                     }
-                }}).show();
+                }});
     }
 
     private static void addOptionField(final Activity a, final LinearLayout rows,

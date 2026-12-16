@@ -432,7 +432,7 @@ public class Account {
         int idx = 0;
         // 消息/我的评价/称号/我加的课/下载管理/[管理项]/意见反馈/检查更新/关于/支持作者/退出登录
         // 完整管理员多「成员管理」；管理员和运营管理员都多「称号管理」。
-        int total = on ? (isAdmin(a) ? 14 : (isOps(a) ? 13 : 10)) : 3;
+        int total = on ? (isAdmin(a) ? 15 : (isOps(a) ? 13 : 10)) : 3;
         final TextView[] msgLabelRef = new TextView[1];
         final TextView[] fbLabelRef = new TextView[1];
 
@@ -482,6 +482,12 @@ public class Account {
                         @Override
                         public void onClick(View v) {
                             host.push(new MainActivity.Page(members(a, host), "成员管理", true));
+                        }
+                    });
+                    menuItem(a, menu, R.drawable.ic_edit, "发公告", idx++ < total - 1, new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            host.push(AnnouncementAdminPage.page(a, host));
                         }
                     });
                 }
