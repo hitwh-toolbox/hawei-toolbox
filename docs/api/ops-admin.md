@@ -141,7 +141,7 @@ PATCH /api/courses/{id}                     {"name":"...", "hours":32, "score_pa
 这些操作仍只有完整管理员能做。老师/课程档案名称或科目校验失败时按返回的
 `message` 提示即可。
 
-### 3.3 老师/课程评价和评论（只能删，不能改）
+### 3.3 老师/课程评价和评论（管理他人评价只能删，不能改）
 
 ```text
 DELETE /api/reviews/{id}
@@ -150,8 +150,10 @@ DELETE /api/course-reviews/{id}
 DELETE /api/course-replies/{id}
 ```
 
-运营管理员不能修改评价星级/正文，也不能修改评论内容；后端没有管理员修改入口。
-界面上取消「编辑」按钮，仅保留删除（带二次确认）。删除后列表重新拉取。
+运营管理员作为普通用户仍可提交 / 修改**自己的**评价（`POST /api/reviews`、`POST /api/course-reviews`），
+客户端不要因为 `is_ops=1` 隐藏「写评价 / 修改我的评价」入口。
+这里限制的是不能修改**别人的**评价星级 / 正文，也不能修改评论内容；管理入口没有修改他人评价的接口。
+管理列表里取消「编辑」按钮，仅保留删除（带二次确认）；删除后列表重新拉取。
 
 ### 3.4 数据面板
 
@@ -200,7 +202,9 @@ POST /api/admin/life/report       {"id":1,"action":"resolve|reopen"}
 > 称号系统 2.9.0 已上线（网页 / 安卓都有），iOS 端还没有，这一节补上。
 > **所有登录用户都能用**（包括 `is_ops=1`、`is_admin=1` 的账号，用他们自己的普通用户身份）；不需要管理口令。
 > 下列用户侧接口全部要求 `Authorization: Bearer <token>`（未登录 401）。
-> 后台的称号管理（新建 / 编辑称号、发券、榜单结算）仍只在网页后台，不给 iOS、也不给运营管理员，见 §7。
+> 网页后台的称号管理（管理口令接口）仍只给完整管理员；2.12.0 起 App 内称号管理新增
+> `GET /api/staff/titles`、`POST /api/staff/title`（管理员 / 运营管理员 Bearer 可用，只允许新增称号），见
+> [2.12.0 同步说明](ios-2.12-sync.md) 和 §7。
 
 ### 6.1 入口与展示位置
 
@@ -210,7 +214,7 @@ POST /api/admin/life/report       {"id":1,"action":"resolve|reopen"}
 | 我的称号页 | 顶部「我的兑换券 N 张」+ 称号目录（筛选：全部 / 未拥有 / 已拥有；每行 3 个；未拥有置灰；点称号弹底部操作栏：解锁 / 佩戴 / 卸下） |
 | 评价与回复 | `GET /api/teachers/{id}` 和 `GET /api/courses/{id}` 返回的 `reviews[]`、`replies[]` 每条已带 5 个称号字段；在昵称前渲染已佩戴称号徽章（见 §6.4） |
 | 贡献榜 | `GET /api/contribution/rank?board=total\|month` 的 `list[]` 每行也带同样 5 个字段；iOS 有榜单页就直接挂上（没有的话可后补，但「我的称号」页必须先做） |
-| 消息中心 | `GET /api/notifications` 新增 `src="tk"`（兑换券到账）；点按跳到「我的称号」；红点用 `GET /api/badge?since=<上次已读毫秒>` 的 `notif.ticket`。2.10.0 起还新增 `src="dm"` 管理员私信，见 [2.10.0 同步清单](ios-2.10-sync.md) |
+| 消息中心 | `GET /api/notifications` 新增 `src="tk"`（兑换券到账）、`src="ti"`（获得称号）；点按跳到「我的称号」；红点用 `GET /api/badge?since=<上次已读毫秒>` 的 `notif.ticket` + `notif.title`。2.10.0 起还新增 `src="dm"` 管理员私信，见 [2.10.0 同步清单](ios-2.10-sync.md) |
 | 生活点评 | 后端目前在生活点评行里**没有**挂称号字段，iOS 暂不显示（要显示的话需先加后端字段） |
 
 **注意同名字段**：`/api/titles` 的 `titles[]` 是称号目录项（名称在 `name`）；评价 / 回复 / 榜单行里的 `title` 是「当前佩戴称号的显示名」（空串 = 没戴称号）。
@@ -294,20 +298,21 @@ GET  /api/badge?since=<毫秒>                 红点计数（notif.ticket）
 ```json
 {
   "ok": true,
-  "contribution": { "days": 14, "reviews": 6, "adds": 2, "bonus": 3, "score": 26 },
-  "month": { "month": "2026-12-16", "login_days": 3, "reviews": 1, "adds": 0, "bonus": 0, "score": 4.5 }
+  "contribution": { "days": 14, "reviews": 6, "adds": 2, "bonus": 3, "votes": 3, "score": 29, "rank": 12 },
+  "month": { "month": "2026-12-16", "login_days": 3, "reviews": 1, "adds": 0, "bonus": 0, "votes": 1, "score": 5.5, "rank": 8 }
 }
 ```
 
-- 总榜分 = 加入天数×1 + 有效评价×1.5 + 添加老师 / 课程×1 + 奖励分
-- 月榜分 = 本周期登录分（每天至多 1 分，最多 15 分）+ 本周期有效评价×1.5 + 本周期新增老师 / 课程×1 + 本周期奖励分
+- 总榜分 = 加入天数×1 + 有效评价×1.5 + 添加老师 / 课程×1 + 奖励分 + 投票数×1
+- 月榜分 = 本周期登录分（每天至多 1 分，最多 15 分）+ 本周期有效评价×1.5 + 本周期新增老师 / 课程×1 + 本周期奖励分 + 本周期投票数×1
+- 2.12.0 起 `contribution` / `month` 带 `votes`（投票数）和 `rank`（当前名次，0 表示未上榜）；历史投票按 `idea_votes` 直接统计
 - 月榜周期为**每月 16 日 00:00 到次月 16 日 00:00（北京时间）**，`month` 是周期起始日 `YYYY-MM-16`；每月 16 日清零进下一周期
 - 贡献榜称号由系统按名次自动发放 / 收回，用户端不能用券兑换
 
 #### GET /api/contribution/rank?board=total|month
 
 返回 `{ ok, board, month, list, updated_at, me }`（`month` 仅 `board=month` 时有值；`me` 是当前用户 id；`updated_at` 是缓存时间）。
-每行：`id, nickname, avatar_ver, score` +（总榜 `days/reviews/adds/bonus`；月榜 `login_days/reviews/adds/bonus`）+ 称号字段 `title, title_icon, title_color_from, title_color_to, title_text_color`。榜单按自然日缓存，不是实时。未登录 401。
+每行：`id, nickname, avatar_ver, score` +（总榜 `days/reviews/adds/bonus/votes`；月榜 `login_days/reviews/adds/bonus/votes`）+ 称号字段 `title, title_icon, title_color_from, title_color_to, title_text_color`。榜单按自然日缓存，不是实时；2.12.0 起用户投票后缓存会立即失效。未登录 401。
 
 #### 消息中心与红点
 
@@ -319,14 +324,24 @@ GET  /api/badge?since=<毫秒>                 红点计数（notif.ticket）
 ```
 
 `body` 是发券理由，`amount` 是张数，`ticket_source` 为 `register`（新用户注册赠送）/ `feedback`（反馈奖励）/ `version`（版本发放）/ `manual`（管理员手动发放）。展示「发给你 N 张兑换券」，点按跳到「我的称号」页。已有的 `t/c/lt/lc/fr/rr` 解析不要改坏。
+
+- 2.12.0 起 `items[]` 还新增 `src="ti"`（获得称号提醒）：
+
+```json
+{ "src": "ti", "id": 5, "body": "你获得了称号「xxx」", "created_at": 1765860000000,
+  "title_id": 3, "title_name": "xxx", "title_kind": "rank_total" }
+```
+
+展示为称号提醒，点按跳到「我的称号」页；`title_kind` 可能为 `rank_total`、`rank_month`、`custom`、`exclusive`。
+
 - `GET /api/badge?since=<毫秒>` 现在额外返回：
 
 ```json
 { "ok": true, "feedback": 0, "reports": 0,
-  "notif": { "reply": 0, "like": 0, "ticket": 1, "total": 1 } }
+  "notif": { "reply": 0, "like": 0, "ticket": 1, "title": 1, "total": 2 } }
 ```
 
-  沿用现有红点轮询即可，不要另起新的轮询频率。
+  沿用现有红点轮询即可，不要另起新的轮询频率；2.12.0 起把 `notif.title` 也计入未读。
 
 ### 6.3 我的称号页交互（与网页 / 安卓 2.9.1 起一致）
 
@@ -418,7 +433,8 @@ struct TitleCenterResponse: Decodable {
 ### 6.6 权限与边界
 
 - 运营管理员 / 完整管理员**作为普通用户**照常能用称号（兑换、佩戴、看自己的称号）；不要因为 `is_ops=1` 就隐藏「我的称号」
-- 后台「称号与兑换券」管理（新建 / 编辑称号、给用户发券、榜单结算、流水）只在网页后台给完整管理员；iOS 不接，运营管理员调用 `/api/admin/titles*`、`/api/admin/tickets*` 会被拒
+- 网页管理口令的「称号与兑换券」后台（`/api/admin/titles*`、`/api/admin/tickets*`）仍只给完整管理员；运营管理员调用会拒绝
+- App 内称号管理走 `/api/staff/titles`、`/api/staff/title`（管理员 / 运营管理员 Bearer 可用，POST 只允许新增）；iOS 可选接入
 - iOS 客户端不接入任何后台管理口令；只使用社区账号 token。
 
 ## 7. 客户端不要改动/不要显示的入口
@@ -426,7 +442,7 @@ struct TitleCenterResponse: Decodable {
 运营管理员账号不应显示或调用：
 
 - 用户与封禁、重置密码、删除账号；
-- **称号与兑换券的后台管理**（`/api/admin/titles*`、`/api/admin/tickets*`；用户侧「我的称号」不受此限，见 §6）；
+- 网页管理口令的**称号与兑换券后台**（`/api/admin/titles*`、`/api/admin/tickets*`；用户侧「我的称号」不受此限，见 §6；App 内 `/api/staff/titles`、`/api/staff/title` 已在 2.12.0 对运营管理员开放，见 2.12.0 同步说明）；
 - 老师/课程举报处理；
 - 数据库备份；
 - 其他 `/api/admin/*` 管理接口（生活点评 `/api/admin/life/*` 除外）。
@@ -443,8 +459,8 @@ struct TitleCenterResponse: Decodable {
 5. 运营管理员能发布/截止/删除投票，能修改老师/课程档案，能删评价和评论；
    看不到老师/课程删除按钮。
 6. 运营管理员打开数据面板成功；运营管理员打开生活点评后台管理动作成功。
-7. 运营管理员访问用户管理/称号后台/券后台/备份时服务端返回 403 或 401；
-   iOS 端按权限隐藏入口。
+7. 运营管理员访问用户管理、网页管理口令的称号 / 券后台、备份时服务端返回 403 或 401；
+   2.12.0 起 App 内 `/api/staff/titles`、`/api/staff/title` 对管理员 / 运营管理员开放（POST 只允许新增）。
 8. 所有运营管理员操作在网页后台「操作日志」中可见，记到具体账号、角色、动作、
    修改前后和来源；运营管理员自己看不到操作日志。
 9. 未登录点「我的称号」引导登录；登录后进入称号页，看到「我的兑换券 N 张」和称号列表，
@@ -457,8 +473,12 @@ struct TitleCenterResponse: Decodable {
 12. 专属称号 / 贡献榜称号不能兑换，底部显示对应提示文案；已停用称号显示「已停用」。
 13. 兑换券到账后消息中心出现 `src="tk"` 的「发给你 N 张兑换券」消息，点按跳到「我的称号」；
     红点 `notif.ticket` 能出现并随已读消失。
-14. 运营管理员 / 完整管理员账号在 iOS 上同样能打开并使用「我的称号」，
-    但看不到、也调不了称号后台管理接口。
+14. 运营管理员 / 完整管理员账号在 iOS 上同样能打开并使用「我的称号」；
+    网页管理口令的称号 / 券后台仍不可调用。若 iOS 接入 2.12.0 App 称号管理，可按
+    [`2.12.0 同步说明`](ios-2.12-sync.md) 使用 `/api/staff/titles`、`/api/staff/title`。
+15. 2.12.0：`GET /api/contribution` 返回 `votes` / `rank`，投票后贡献值 +1，`GET /api/contribution/rank` 行内带 `votes`。
+16. 2.12.0：获得贡献榜 / 定制 / 手动专属称号后，消息中心出现 `src="ti"`，`notif.title` 红点正确。
+17. 2.12.0：运营管理员可以提交 / 修改自己的老师与课程评价；管理他人评价仍只能删除。
 
 ## 附：相关文档
 

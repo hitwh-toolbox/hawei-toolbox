@@ -89,9 +89,10 @@ public final class BadgeCenter {
                 int like = (int) Net.Json.num(n, "like", 0);
                 int ticket = (int) Net.Json.num(n, "ticket", 0);
                 int dm = (int) Net.Json.num(n, "dm", 0);
+                int title = (int) Net.Json.num(n, "title", 0);
                 boolean muteReply = sp.getBoolean("mute_reply", false);
                 boolean muteLike = sp.getBoolean("mute_like", false);
-                msgUnread = dm + ticket + (muteReply ? 0 : reply) + (muteLike ? 0 : like);
+                msgUnread = dm + ticket + title + (muteReply ? 0 : reply) + (muteLike ? 0 : like);
                 adminPending = Account.isStaff(app)
                         ? (int) (Net.Json.num(m, "feedback", 0) + Net.Json.num(m, "reports", 0))
                         : 0;

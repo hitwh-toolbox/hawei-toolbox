@@ -46,9 +46,9 @@ public class YktRoom {
             openWithTok(a, host, live, saved);
             return;
         }
-        // 没签过才先问「怎么进」，一个网络请求都不发：选扫码就等扫到码再签到，
-        // 选直接进才去换课堂凭证。这样不会出现「点开就自动签到」。
-        choose(a, host, live, null);
+        // 点「正在上课」的课堂直接自动进，不再弹「扫码 / 直接进」选择框。
+        // 动态码课堂由服务端拦下（50070 / 51203），提示去微信扫码后留在列表页。
+        direct(a, host, live);
     }
 
     /** 在「正在上课」列表上先问怎么进；tok 为 null 表示还没签到、类型未知。 */
@@ -78,7 +78,7 @@ public class YktRoom {
                 });
     }
 
-    /** 选了直接进：现在才去换课堂凭证；动态码课堂会被服务端挡回来，转去扫码。 */
+    /** 自动换课堂凭证；动态码课堂会被服务端挡回来，提示微信扫码后留在列表页。 */
     static void direct(final Activity a, final MainActivity host, final YktClass.Live live) {
         final android.app.Dialog wait = Ui.fancyDialog(a, "进课堂",
                 Ui.tv(a, "正在进课堂…", 14f, Ui.TEXT_SUB, false),
@@ -99,7 +99,11 @@ public class YktRoom {
                     return;
                 }
                 if (code == 50070 || code == 51203) {
-                    forceScan(a, host, live);
+                    Ui.fancyDialog(a, "请前往微信扫码",
+                            Ui.tv(a, "老师开了动态二维码签到，请前往微信扫码进入课堂；扫码后回到「正在上课」页面重新进入。",
+                                    13f, Ui.TEXT_SUB, false),
+                            new String[]{"知道了"}, new int[]{0},
+                            new View.OnClickListener[]{null});
                     return;
                 }
                 error(a, host, live, "签到没成功（返回码 " + code + "）。"
@@ -1943,4 +1947,3 @@ public class YktRoom {
         }
     }
 }
-

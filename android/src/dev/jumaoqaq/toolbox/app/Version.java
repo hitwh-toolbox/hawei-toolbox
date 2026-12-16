@@ -17,7 +17,7 @@ public class Version {
     public static final String HOME = "https://jumaoqaq.pages.dev/";
 
     /** 与网页版 DW_UPDATE.ver 保持一致的当前版本。网页端改版时同步改这里并重新打包。 */
-    public static final String APP_VER = "2.11.0";
+    public static final String APP_VER = "2.12.0";
 
     private static final String PREF = "dw_app";
     /** 自动检查的节流（10 分钟），避免每次切回前台都请求一次。 */

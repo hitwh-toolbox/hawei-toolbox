@@ -1,5 +1,17 @@
 # 客户端 API 变更记录
 
+## 2026-12-16
+
+- **2.12.0**：`GET /api/contribution` 的 `contribution` / `month` 新增 `votes`、`rank`，贡献值评分加入每投一票 +1；
+- **2.12.0**：`GET /api/contribution/rank` 的榜单行新增 `votes`，总榜 / 月榜评分同步包含投票分；
+- **2.12.0**：`POST /api/ideas/{id}/vote` 成功响应新增 `contribution_point: 1`；
+- **2.12.0**：`GET /api/notifications` 新增 `src="ti"` 称号提醒，带 `title_id`、`title_name`、`title_kind`；
+- **2.12.0**：`GET /api/badge?since=` 的 `notif` 新增 `title`，`total` 已包含称号未读数；
+- **2.12.0**：新增 `GET /api/staff/titles`、`POST /api/staff/title`，管理员 / 运营管理员 Bearer 会话可用；`POST` 目前只允许新增称号；
+- **2.12.0**：明确运营管理员作为普通用户可提交 / 修改自己的老师 / 课程评价；
+- **2.12.0**：`GET /api/admin/overview`（管理口令）新增 `approved_reviews`、`approved_teachers`（网页后台使用）；
+- **2.12.0**：Android 接入 App 称号管理、贡献值排名、称号提醒；iOS 可选同步项见 [2.12.0 同步说明](ios-2.12-sync.md)。
+
 ## 2026-12-15
 
 - 新增运营管理员角色 `is_ops`，登录和 `/api/me` 返回该字段；

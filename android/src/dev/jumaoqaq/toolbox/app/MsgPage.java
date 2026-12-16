@@ -60,7 +60,7 @@ public class MsgPage {
     }
 
     static boolean muted(SharedPreferences sp, String src) {
-        if ("tk".equals(src) || "dm".equals(src)) return false;
+        if ("tk".equals(src) || "dm".equals(src) || "ti".equals(src)) return false;
         boolean like = src != null && src.startsWith("l");
         return sp.getBoolean(like ? "mute_like" : "mute_reply", false);
     }
@@ -98,7 +98,7 @@ public class MsgPage {
                     boolean bothMuted = sp.getBoolean("mute_reply", false)
                             && sp.getBoolean("mute_like", false);
                     TextView empty = Ui.hint(a, items.isEmpty()
-                            ? "还没有消息。\n收到兑换券、别人回复或点赞你的评价，都会提醒在这里。"
+                            ? "还没有消息。\n收到兑换券、称号、别人回复或点赞你的评价，都会提醒在这里。"
                             : (bothMuted
                                     ? "提醒已全部关闭，重新打开后历史消息会回来。"
                                     : "有提醒被关闭，打开对应提醒后历史消息会回来。"));
@@ -277,11 +277,12 @@ public class MsgPage {
         boolean rpReply = src.equals("rr");
         boolean dm = src.equals("dm");
         boolean dmAdmin = dm && Net.Json.num(it, "from_admin", 0) == 1;
+        boolean titleNotice = src.equals("ti");
 
         LinearLayout card = Ui.card(a);
 
         LinearLayout head = Ui.row(a);
-        View av = avatarDot(a, ticket ? "兑" : (dm ? (dmAdmin ? "管" : "我") : nick));
+        View av = avatarDot(a, ticket ? "兑" : (dm ? (dmAdmin ? "管" : "我") : (titleNotice ? "称" : nick)));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 Ui.dp(a, 30), Ui.dp(a, 30));
         alp.rightMargin = Ui.dp(a, 10);
@@ -289,6 +290,7 @@ public class MsgPage {
         LinearLayout hc = Ui.column(a);
         hc.addView(Ui.tv(a, ticket ? "收到 " + amount + " 张兑换券"
                         : dm ? (dmAdmin ? "管理员给你发来消息" : "你回复了管理员")
+                        : titleNotice ? "称号提醒"
                         : fbReply ? "管理员回复了你的反馈"
                         : rpReply ? "管理员回复了你的举报"
                         : nick + (seq > 0 ? "  #" + seq : "")
@@ -328,7 +330,7 @@ public class MsgPage {
             card.addView(q);
         }
 
-        if (ticket) {
+        if (ticket || titleNotice) {
             TextView go = Ui.tv(a, "去我的称号查看 ›", 12.5f, Ui.BRAND, true);
             go.setPadding(0, Ui.dp(a, 10), 0, 0);
             go.setClickable(true);

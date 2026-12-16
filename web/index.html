@@ -174,7 +174,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   </div>
   <div style="display:flex;align-items:center;gap:10px">
     <div id="userbar"></div>
-<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.11.0.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
+<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.12.0.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
   </div>
 </header>
 <main>
@@ -189,6 +189,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   <div id="logs" class="page">
     <h2 class="page-title">📋 更新日志 <button onclick="showPage('home')">← 返回首页</button></h2>
 <div class="card logs-card">
+<div class="log-item"><span class="log-date">2.12.0</span><ul><li>雨课堂「正在上课」改为点课自动进入；遇到动态码时提示前往微信扫码进入课堂</li><li>投票后贡献值 +1，之前投过的票也会自动计入；贡献值明细新增投票分</li><li>「我的」页面贡献值显示自己的排名</li><li>管理后台评价数量显示真实数量，不再显示 200+</li><li>获得贡献榜称号 / 定制称号时，消息中心会收到提醒</li><li>管理员和运营管理员可在 App 内「称号管理」查看现有称号并添加新称号</li><li>运营管理员可使用老师 / 课程评价等全部普通用户功能</li></ul></div>
 <div class="log-item"><span class="log-date">2.11.0</span><ul><li>安卓：雨课堂课件批量导出改为点右侧方框选择、点左侧打开课件预览</li><li>安卓接入运营管理员：数据看板、反馈箱、投票管理、老师/课程编辑和评价删除</li><li>下载优化：下载缓冲从 8KB 提到 128KB，并加缓冲写盘，改善弱网下载</li></ul></div>
 <div class="log-item"><span class="log-date">2.10.0</span><ul><li>新用户注册赠送 5 张称号兑换券；「我的」昵称后显示当前佩戴称号</li><li>管理员可在成员管理里主动给用户发消息，用户可在消息页回复；消息页顶部新增「清空」</li><li>成员管理每页 20 人，支持搜索和翻页；消息页会显示管理员私信</li><li>大物实验「导热系数测定」拟合图纵坐标改为 电压U(mV)</li><li>App：「使用说明与常见问题」移入「关于与致谢」的更新日志之前；「检查更新」移到「我的」菜单</li></ul></div>
 <div class="log-item"><span class="log-date">2.9.3</span><ul><li>称号系统开屏公告：首次打开 App 会弹一次，可直接前往「我的称号」，点「我已知晓」后不再显示</li><li>「支持一下作者吧~」新增红色定制称号说明并更换赞赏码；「关于与致谢」底部赞赏说明同步更新</li></ul></div>
@@ -586,10 +587,11 @@ window.addEventListener('hashchange', function () { render(hashPage()); });
 
 /* ===== 更新提示弹窗（改 DW_UPDATE.ver 即可让弹窗重新出现）===== */
 var DW_UPDATE = {
-  ver: '2.11.0',
-  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.11.0 更新</div>'
-        + '<div>安卓：雨课堂批量导出右侧方框选择、左侧打开课件预览</div>'
-        + '<div>安卓接入运营管理员；下载缓冲从 8KB 提到 128KB</div>'
+  ver: '2.12.0',
+  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.12.0 更新</div>'
+        + '<div>雨课堂点课自动进课堂；遇到动态码提示去微信扫码</div>'
+        + '<div>投票贡献值 +1（历史投票也计入）；「我的」贡献值显示排名</div>'
+        + '<div>称号获得消息提醒；管理员 / 运营管理员可在 App 内管理称号</div>'
         + '{{DL}}'
         + '<div style="margin-top:10px;">QQ 交流群：<b style="color:#C05621;font-size:15px;">752600580</b></div>'
   };
@@ -1234,7 +1236,7 @@ function renderMsg() {
     '<div style="display:flex;gap:6px;flex-wrap:wrap">' + actions + '</div>' +
     '</div>';
   if (!items.length) {
-    $('meMsg').innerHTML = head + '<div class="me-empty">还没有新消息<br><br>别人回复或点赞你的评价、管理员回复你的反馈和举报、收到兑换券，都会出现在这里</div>';
+    $('meMsg').innerHTML = head + '<div class="me-empty">还没有新消息<br><br>别人回复或点赞你的评价、管理员回复你的反馈和举报、收到兑换券或称号，都会出现在这里</div>';
     return;
   }
   var rows = items.map(function (it) {
@@ -1243,14 +1245,15 @@ function renderMsg() {
     var isReport = it.src === 'rr';
     var isTicket = it.src === 'tk';
     var isDm = it.src === 'dm';
+    var isTitle = it.src === 'ti';
     var label = isTicket ? ('发给你 ' + (it.amount || 0) + ' 张兑换券')
       : (isDm ? (it.from_admin ? '给你发来一条消息' : '回复了管理员')
-        : (isReport ? '回复了你的举报' : (isReply ? '回复了你的评价' : (isLike ? '赞了你的评价' : '回复了你的反馈'))));
-    var who = isTicket ? '哈威工具箱'
+        : (isReport ? '回复了你的举报' : (isReply ? '回复了你的评价' : (isLike ? '赞了你的评价' : (isTitle ? '获得称号' : '回复了你的反馈')))));
+    var who = (isTicket || isTitle) ? '哈威工具箱'
       : (isDm ? (it.from_admin ? '管理员' : '我')
         : ((isReply || isLike) ? (it.nickname || '有人') : '管理员'));
     var go = '';
-    if (isTicket) go = 'title';
+    if (isTicket || isTitle) go = 'title';
     if (isReply || isLike) {
       if (it.teacher_id) go = 'rate.html?t=' + it.teacher_id + (it.review_id ? '&r=' + it.review_id : '');
       else if (it.course_id) go = 'course.html?c=' + it.course_id + (it.review_id ? '&r=' + it.review_id : '');
@@ -1261,6 +1264,7 @@ function renderMsg() {
       '<div style="font-size:13px;color:#4a5568;margin-top:6px">' + esc(clip(it.body || it.review_body || '', 70)) + '</div>' +
       (it.src === 'rr' ? '<div class="mini" style="margin-top:4px">你举报的理由：' + esc(clip(it.review_body || '', 40)) + '</div>' : '') +
       (it.src === 'tk' ? '<div class="mini" style="margin-top:4px">点击查看「我的 → 称号」</div>' : '') +
+      (isTitle ? '<div class="mini" style="margin-top:4px">点击查看「我的 → 称号」</div>' : '') +
       (isDm && it.from_admin ? '<button class="log-btn" data-dm-reply="1" style="margin-top:8px;color:#2b6cb0;border-color:#90cdf4;background:#ebf8ff">回复管理员</button>' : '') +
       '<div class="rm"><span>' + fmtWhen(it.created_at) + '</span></div></div>';
   }).join('');
@@ -1351,7 +1355,7 @@ function updateDot() {
     if (token() !== tk || !state.me || msgSeen() !== since) return;
     var n = r && r.notif ? ((Number(r.notif.reply) || 0) +
       (Number(r.notif.like) || 0) + (Number(r.notif.ticket) || 0) +
-      (Number(r.notif.dm) || 0)) : 0;
+      (Number(r.notif.dm) || 0) + (Number(r.notif.title) || 0)) : 0;
     meCache.badgeN = n;
     meCache.badgeAt = Date.now();
     updateMsgBadge();
@@ -1555,6 +1559,7 @@ function renderRank() {
   var board = meCache.rankBoard || 'total';
   var c = meCache.contrib || {};
   var cm = meCache.contribMonth || {};
+  var myRank = board === 'month' ? cm.rank : c.rank;
   var list = (meCache.rank && meCache.rank.list) || [];
   var seg = '<div class="seg">' +
     '<button data-rb="total" class="' + (board === 'total' ? 'on' : '') + '">总榜</button>' +
@@ -1562,16 +1567,19 @@ function renderRank() {
   var head = board === 'month'
     ? '<div class="stat-grid">' +
       stat(cm.score, '本周期贡献') + stat(cm.login_days, '登录分') + stat(cm.reviews, '评价') +
-      stat(cm.adds, '添加词条') + stat(cm.bonus, '奖励分') + '</div>'
+      stat(cm.adds, '添加词条') + stat(cm.bonus, '奖励分') + stat(cm.votes, '投票') +
+      stat(myRank ? ('第 ' + myRank + ' 名') : '—', '我的排名') + '</div>'
     : '<div class="stat-grid">' +
       stat(c.score, '贡献值') + stat(c.days, '加入天数') + stat(c.reviews, '评价') +
-      stat(c.adds, '添加词条') + stat(c.bonus, '奖励分') + '</div>';
+      stat(c.adds, '添加词条') + stat(c.bonus, '奖励分') + stat(c.votes, '投票') +
+      stat(myRank ? ('第 ' + myRank + ' 名') : '—', '我的排名') + '</div>';
   var rows = list.length ? list.map(function (r, i) {
     var mine = state.me && r.id === state.me.id;
     var meta = board === 'month'
       ? '登录 ' + (r.login_days || 0) + ' 天 · 评价 ' + (r.reviews || 0) +
-        ' · 添加 ' + (r.adds || 0) + ' · 奖励 ' + (r.bonus || 0)
-      : '评价 ' + (r.reviews || 0) + ' · 添加 ' + (r.adds || 0) + ' · 奖励 ' + (r.bonus || 0);
+        ' · 添加 ' + (r.adds || 0) + ' · 奖励 ' + (r.bonus || 0) + ' · 投票 ' + (r.votes || 0)
+      : '评价 ' + (r.reviews || 0) + ' · 添加 ' + (r.adds || 0) + ' · 奖励 ' + (r.bonus || 0) +
+        ' · 投票 ' + (r.votes || 0);
     return '<div class="row static"><div class="rt"><span class="rank-no' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</span>' +
       avSmall(r) + '<b>' + esc(r.nickname) + '</b>' + titleChip(r) + (mine ? ' <span class="badge">我</span>' : '') +
       '<span style="float:right;color:#dd6b20;font-weight:bold">' + (r.score || 0) + '</span></div>' +
@@ -1581,8 +1589,8 @@ function renderRank() {
     ? '<div class="mini">' + (board === 'month' ? '月榜每天更新，每月 16 日清零。' : '总榜每天更新。') +
       '上次更新：' + fmtDay(meCache.rank.updated_at) + '</div>' : '';
   var hint = board === 'month'
-    ? '<div class="mini">本周期只统计新增贡献：登录每天 1 分（每月最多 15 分）+ 评价×1.5 + 添加老师/课程×1 + 奖励分。</div>'
-    : '<div class="mini">总榜 = 加入天数×1 + 有效评价×1.5 + 添加老师/课程×1 + 奖励分。</div>';
+    ? '<div class="mini">本周期只统计新增贡献：登录每天 1 分（每月最多 15 分）+ 评价×1.5 + 添加老师/课程×1 + 奖励分 + 每投一票 1 分。</div>'
+    : '<div class="mini">总榜 = 加入天数×1 + 有效评价×1.5 + 添加老师/课程×1 + 奖励分 + 每投一票 1 分。</div>';
   $('meRank').innerHTML = seg + head +
     '<h3 style="font-size:15px;color:#2b6cb0;margin:16px 0 10px">' +
     (board === 'month' ? '🌙 月榜（本周期前 10）' : '🏆 总榜（前 10）') + '</h3>' + rows + up + hint;

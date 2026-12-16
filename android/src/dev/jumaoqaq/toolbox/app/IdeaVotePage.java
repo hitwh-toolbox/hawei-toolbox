@@ -328,7 +328,7 @@ public class IdeaVotePage {
             public void onClick(View v) {
                 final String labelText = opt.label;
                 Ui.confirm(a, "投给「" + labelText + "」？",
-                        "一人一票，投出后不能改；投完就能看到当前票数。", "投票",
+                        "一人一票，投出后不能改；投票成功后贡献值 +1，投完就能看到当前票数。", "投票",
                         new Runnable() {
                             @Override
                             public void run() {
@@ -339,7 +339,7 @@ public class IdeaVotePage {
                                         body, Account.token(a), new Net.Cb() {
                                             @Override
                                             public void ok(Object json) {
-                                                Ui.toast(a, "已投给「" + labelText + "」");
+                                                Ui.toast(a, "已投给「" + labelText + "」，贡献值 +1");
                                                 again.run();
                                             }
 

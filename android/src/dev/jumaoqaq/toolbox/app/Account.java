@@ -431,8 +431,8 @@ public class Account {
 
         int idx = 0;
         // 消息/我的评价/称号/我加的课/下载管理/[管理项]/意见反馈/检查更新/关于/支持作者/退出登录
-        // 完整管理员多一个「成员管理」；运营管理员只多「数据看板 + 反馈箱」。
-        int total = on ? (isAdmin(a) ? 13 : (isOps(a) ? 12 : 10)) : 3;
+        // 完整管理员多「成员管理」；管理员和运营管理员都多「称号管理」。
+        int total = on ? (isAdmin(a) ? 14 : (isOps(a) ? 13 : 10)) : 3;
         final TextView[] msgLabelRef = new TextView[1];
         final TextView[] fbLabelRef = new TextView[1];
 
@@ -485,6 +485,12 @@ public class Account {
                         }
                     });
                 }
+                menuItem(a, menu, R.drawable.ic_edit, "称号管理", idx++ < total - 1, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        host.push(TitleAdminPage.page(a, host));
+                    }
+                });
                 final TextView fbLabel = menuItemT(a, menu, R.drawable.ic_mail, "反馈箱", idx++ < total - 1, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -816,6 +822,7 @@ public class Account {
     static void fillContribution(TextView v, TextView vDays, Map<String, Object> c) {
         final double score = Net.Json.num(c, "score", 0);
         final long days = (long) Net.Json.num(c, "days", 0);
+        final long rank = (long) Net.Json.num(c, "rank", 0);
         v.post(new Runnable() {
             @Override
             public void run() {
@@ -824,6 +831,15 @@ public class Account {
                         : String.valueOf(score));
             }
         });
+        final TextView label = statLabel(v);
+        if (label != null) {
+            label.post(new Runnable() {
+                @Override
+                public void run() {
+                    label.setText(rank > 0 ? "贡献值 · 第 " + rank + " 名" : "贡献值");
+                }
+            });
+        }
         // 加入天数以后端 users.created_at 为准（本地 joinAt 重装后会漂）
         if (vDays != null) {
             vDays.post(new Runnable() {
@@ -833,6 +849,17 @@ public class Account {
                 }
             });
         }
+    }
+
+    /** 两宫格统计卡里数字下方的小标题。 */
+    static TextView statLabel(TextView value) {
+        if (value == null) return null;
+        View parent = (View) value.getParent();
+        if (parent instanceof LinearLayout && ((LinearLayout) parent).getChildCount() > 1) {
+            View label = ((LinearLayout) parent).getChildAt(1);
+            if (label instanceof TextView) return (TextView) label;
+        }
+        return null;
     }
 
     /** 拉 /api/me 顺手刷新管理员标记（0/1，之前按 boolean 解析会一直是 false）。 */

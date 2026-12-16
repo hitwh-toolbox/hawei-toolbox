@@ -194,7 +194,7 @@ public class YktLive {
         }
 
         body.addView(Ui.space(a, 4));
-        body.addView(Ui.hint(a, "点一门课进去：老师翻页你跟着翻，老师发题这里会弹出题目，"
-                + "题目可以当场交。二维码签到只有老师开了才需要。"));
+        body.addView(Ui.hint(a, "点一门课自动进：老师翻页你跟着翻，老师发题这里会弹出题目，"
+                + "题目可以当场交。老师开动态码时会提示去微信扫码。"));
     }
 }

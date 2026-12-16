@@ -175,7 +175,7 @@ function fmt(ms) {
 
 function cnt(arr) {
   var n = (arr || []).length;
-  return n >= 200 ? '200+' : String(n);
+  return String(n);
 }
 
 function loadStats() {
@@ -187,8 +187,8 @@ function loadStats() {
   ]).then(function (r) {
     var ov = r[0] || {};
     $('stats').innerHTML =
-      '<div>已发布评价<b>' + cnt(r[1] && r[1].reviews) + '</b></div>' +
-      '<div>老师<b>' + cnt(r[2] && r[2].teachers) + '</b></div>' +
+      '<div>已发布评价<b>' + (ov.approved_reviews != null ? ov.approved_reviews : cnt(r[1] && r[1].reviews)) + '</b></div>' +
+      '<div>老师<b>' + (ov.approved_teachers != null ? ov.approved_teachers : cnt(r[2] && r[2].teachers)) + '</b></div>' +
       '<div>注册用户<b>' + (r[3] && r[3].total != null ? r[3].total : cnt(r[3] && r[3].users)) + '</b></div>' +
       '<div>未处理举报<b>' + (ov.open_reports || 0) + '</b></div>';
     // 待审数量挂在页签上，没有则不显示

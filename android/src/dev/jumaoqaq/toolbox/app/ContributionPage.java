@@ -125,17 +125,23 @@ public class ContributionPage {
                 big.setTypeface(Typeface.DEFAULT_BOLD);
                 big.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 2));
                 card.addView(big);
+                long rank = (long) Net.Json.num(month ? mo : c, "rank", 0);
+                if (rank > 0) {
+                    card.addView(Ui.tv(a, "第 " + rank + " 名", 14, Ui.BRAND, true));
+                }
 
                 if (month) {
                     long login = (long) Net.Json.num(mo, "login_days", 0);
                     long reviews = (long) Net.Json.num(mo, "reviews", 0);
                     long adds = (long) Net.Json.num(mo, "adds", 0);
                     double bonus = Net.Json.num(mo, "bonus", 0);
+                    long votes = (long) Net.Json.num(mo, "votes", 0);
                     card.addView(row(a, "本周期登录 " + login + " 天", "+" + login));
                     card.addView(row(a, "本周期发评价 " + reviews + " 条", "+" + fmt(reviews * 1.5)));
                     card.addView(row(a, "本周期添加老师/课程 " + adds + " 个", "+" + adds));
                     card.addView(row(a, "本周期反馈/举报奖励", bonus > 0 ? "+" + fmt(bonus) : "+0"));
-                    TextView hint = Ui.hint(a, "登录每天 1 分，每月最多 15 分；只统计本周期新增贡献，不计加入天数。");
+                    card.addView(row(a, "本周期投票 " + votes + " 票", "+" + votes));
+                    TextView hint = Ui.hint(a, "登录每天 1 分，每月最多 15 分；只统计本周期新增贡献，不计加入天数；每投一票 +1。");
                     hint.setPadding(0, Ui.dp(a, 8), 0, 0);
                     card.addView(hint);
                 } else {
@@ -143,12 +149,14 @@ public class ContributionPage {
                     final long reviews = (long) Net.Json.num(c, "reviews", 0);
                     final long adds = (long) Net.Json.num(c, "adds", 0);
                     final double bonus = Net.Json.num(c, "bonus", 0);
+                    final long votes = (long) Net.Json.num(c, "votes", 0);
                     card.addView(row(a, "加入 " + days + " 天", "+" + days));
                     card.addView(row(a, "发评价 " + reviews + " 条", "+" + fmt(reviews * 1.5)));
                     card.addView(row(a, "添加老师/课程 " + adds + " 个", "+" + adds));
                     card.addView(row(a, "反馈/举报奖励", bonus > 0 ? "+" + fmt(bonus) : "+0"));
+                    card.addView(row(a, "参与投票 " + votes + " 票", "+" + votes));
                     TextView hint = Ui.hint(a,
-                            "加入每天 +1，发评价每条 +1.5，添加老师/课程每个 +1；反馈建议 +2 分、举报 +1.5 分（管理员在反馈箱里发放）。");
+                            "加入每天 +1，发评价每条 +1.5，添加老师/课程每个 +1，每投一票 +1；反馈建议 +2 分、举报 +1.5 分（管理员在反馈箱里发放）。");
                     hint.setPadding(0, Ui.dp(a, 8), 0, 0);
                     card.addView(hint);
                 }
@@ -221,8 +229,8 @@ public class ContributionPage {
                     card.addView(rankRow(a, i + 1, r, me, board));
                 }
                 TextView hint = Ui.hint(a, "month".equals(board)
-                        ? "月榜每天更新，每月 16 日清零；本周期登录每天 1 分，每月最多 15 分。"
-                        : "总榜每天更新一次，只展示前十。");
+                        ? "月榜每天更新，每月 16 日清零；本周期登录每天 1 分，每月最多 15 分；投票每票 +1。"
+                        : "总榜每天更新一次，只展示前十；投票每票 +1。");
                 hint.setPadding(0, Ui.dp(a, 8), 0, 0);
                 card.addView(hint);
             }
@@ -274,13 +282,14 @@ public class ContributionPage {
         double score = Net.Json.num(r, "score", 0);
         long reviews = (long) Net.Json.num(r, "reviews", 0);
         long adds = (long) Net.Json.num(r, "adds", 0);
+        long votes = (long) Net.Json.num(r, "votes", 0);
         if ("month".equals(board)) {
             long login = (long) Net.Json.num(r, "login_days", 0);
-            col.addView(Ui.tv(a, "登录 " + login + " 天 · 评价 " + reviews + " 条 · 添加 " + adds + " 个",
+            col.addView(Ui.tv(a, "登录 " + login + " 天 · 评价 " + reviews + " 条 · 添加 " + adds + " 个 · 投票 " + votes + " 票",
                     11, Ui.TEXT_HINT, false));
         } else {
             long days = (long) Net.Json.num(r, "days", 0);
-            col.addView(Ui.tv(a, days + " 天 · " + reviews + " 条评价 · " + adds + " 个添加",
+            col.addView(Ui.tv(a, days + " 天 · " + reviews + " 条评价 · " + adds + " 个添加 · 投票 " + votes + " 票",
                     11, Ui.TEXT_HINT, false));
         }
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(

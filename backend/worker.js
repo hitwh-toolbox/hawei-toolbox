@@ -90,9 +90,11 @@ async function route(req, env) {
   if (p === '/api/contribution' && m === 'GET') return myContribution(req, env);
   if (p === '/api/contribution/rank' && m === 'GET') return contributionRank(req, env);
   if (p === '/api/bonus' && m === 'POST') return giveBonus(req, env);
-  if (p === '/api/titles' && m === 'GET') return listTitles(req, env);
-  let titleHit = p.match(/^\/api\/titles\/(\d+)\/redeem$/);
-  if (titleHit && m === 'POST') return redeemTitle(req, env, Number(titleHit[1]));
+if (p === '/api/titles' && m === 'GET') return listTitles(req, env);
+let titleHit = p.match(/^\/api\/titles\/(\d+)\/redeem$/);
+if (titleHit && m === 'POST') return redeemTitle(req, env, Number(titleHit[1]));
+if (p === '/api/staff/titles' && m === 'GET') return staffListTitles(req, env);
+if (p === '/api/staff/title' && m === 'POST') return staffSaveTitle(req, env);
 
   if (p === '/api/teachers/duplicates' && m === 'GET') return teacherDuplicates(req, env);
   if (p === '/api/teachers' && m === 'GET') return listTeachers(req, env, url.searchParams.get('sort'), url.searchParams.get('dir'));
@@ -588,10 +590,21 @@ async function ensureTitleTables(env) {
     ),
     env.DB.prepare(
       `CREATE TABLE IF NOT EXISTS title_settlements (
-         scope TEXT PRIMARY KEY,
-         settled_at INTEGER NOT NULL,
-         payload TEXT
-       )`
+        scope TEXT PRIMARY KEY,
+        settled_at INTEGER NOT NULL,
+        payload TEXT
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS title_notices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        title_id INTEGER NOT NULL,
+        title_name TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL DEFAULT '',
+        source_ref TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL
+      )`
     ),
   ]);
   // 早期本地预览库可能没有 icon 列；ALTER 失败（列已存在）时忽略。
@@ -606,6 +619,7 @@ async function ensureTitleTables(env) {
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_user_titles_title ON user_titles(title_id)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ticket_user ON ticket_ledger(user_id, created_at)'),
     env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_ticket_op ON ticket_ledger(op_key)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_title_notices_user ON title_notices(user_id, created_at)'),
   ]);
   titleReady = true;
 }
@@ -744,6 +758,19 @@ async function ticketBalance(env, uid) {
   return Number((r && r.n) || 0);
 }
 
+/** 用户获得称号时记一条消息中心提醒；写入失败不影响称号发放本身。 */
+async function notifyTitleAward(env, userId, titleId, titleName, kind, sourceRef) {
+  try {
+    await ensureTitleTables(env);
+    await env.DB.prepare(
+      'INSERT INTO title_notices (user_id, title_id, title_name, kind, source_ref, created_at) ' +
+      'VALUES (?,?,?,?,?,?)'
+    ).bind(userId, titleId, titleName || '', kind || '', sourceRef || '', Date.now()).run();
+  } catch (e) {
+    console.error('notifyTitleAward failed', e);
+  }
+}
+
 async function cleanupExpiredTitles(env) {
   await ensureTitleTables(env);
   const now = Date.now();
@@ -833,6 +860,7 @@ function nextCycleKey(key) {
 }
 
 async function contributionStats(env, u) {
+  await ensureIdeaTables(env);
   const days = Math.max(1, Math.floor((Date.now() - u.created_at) / 86400000) + 1);
   const rv = await env.DB.prepare(
     "SELECT (SELECT COUNT(*) FROM reviews WHERE user_id=?1 AND status='approved') + " +
@@ -848,13 +876,18 @@ async function contributionStats(env, u) {
     'SELECT COALESCE(SUM(points),0) AS n FROM bonus_log WHERE user_id=?1'
   ).bind(u.id).first();
   const bonus = Math.round(((bo && bo.n) || 0) * 10) / 10;
-  const score = Math.round((days + reviews * 1.5 + adds + bonus) * 10) / 10;
-  return { days, reviews, adds, bonus, score };
+  const vo = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM idea_votes WHERE user_id=?1'
+  ).bind(u.id).first();
+  const votes = Number((vo && vo.n) || 0);
+  const score = Math.round((days + reviews * 1.5 + adds + bonus + votes) * 10) / 10;
+  return { days, reviews, adds, bonus, votes, score };
 }
 
 async function monthlyContributionStats(env, u, monthKey) {
   await ensureContributionTables(env);
   await ensureUsageTable(env);
+  await ensureIdeaTables(env);
   const [start, end] = shCycleRange(monthKey);
   const usageEnd = nextCycleKey(monthKey);
   const r = await env.DB.prepare(
@@ -864,19 +897,22 @@ async function monthlyContributionStats(env, u, monthKey) {
       "(SELECT COUNT(*) FROM course_reviews WHERE user_id=?1 AND status='approved' AND created_at>=?4 AND created_at<?5) AS reviews, " +
       "(SELECT COUNT(*) FROM teachers WHERE created_by=?1 AND status='approved' AND created_at>=?4 AND created_at<?5) + " +
       "(SELECT COUNT(*) FROM courses WHERE created_by=?1 AND status='approved' AND created_at>=?4 AND created_at<?5) AS adds, " +
-      "(SELECT COALESCE(SUM(points),0) FROM bonus_log WHERE user_id=?1 AND created_at>=?4 AND created_at<?5) AS bonus"
+    "(SELECT COALESCE(SUM(points),0) FROM bonus_log WHERE user_id=?1 AND created_at>=?4 AND created_at<?5) AS bonus, " +
+    "(SELECT COUNT(*) FROM idea_votes WHERE user_id=?1 AND created_at>=?4 AND created_at<?5) AS votes"
   ).bind(u.id, monthKey, usageEnd, start, end).first();
   const loginDays = Math.min(15, Number((r && r.login_days) || 0));
   const reviews = Number((r && r.reviews) || 0);
   const adds = Number((r && r.adds) || 0);
   const bonus = Math.round(Number((r && r.bonus) || 0) * 10) / 10;
+  const votes = Number((r && r.votes) || 0);
   return {
     month: monthKey,
     login_days: loginDays,
     reviews,
     adds,
     bonus,
-    score: Math.round((loginDays + reviews * 1.5 + adds + bonus) * 10) / 10,
+    votes,
+    score: Math.round((loginDays + reviews * 1.5 + adds + bonus + votes) * 10) / 10,
   };
 }
 
@@ -885,8 +921,19 @@ async function myContribution(req, env) {
   const u = await requireActive(req, env);
   await ensureContributionTables(env);
   const s = await contributionStats(env, u);
-  const month = await monthlyContributionStats(env, u, shCycleKey(Date.now()));
-  return json({ ok: true, contribution: s, month });
+  const monthKey = shCycleKey(Date.now());
+  const month = await monthlyContributionStats(env, u, monthKey);
+  const totalAll = await computeTotalRank(env, true);
+  const monthAll = await computeMonthRank(env, monthKey, true);
+  const rankOf = (list) => {
+    const i = list.findIndex((x) => Number(x.id) === Number(u.id));
+    return i >= 0 ? i + 1 : 0;
+  };
+  return json({
+    ok: true,
+    contribution: { ...s, rank: rankOf(totalAll) },
+    month: { ...month, rank: rankOf(monthAll) },
+  });
 }
 
 // 管理员给反馈/举报的提交者加贡献值：反馈建议 +3、举报 +1（分值前端给，后端限 0~10）。
@@ -920,33 +967,38 @@ async function giveBonus(req, env) {
   return json({ ok: true, scored: true, points });
 }
 
-async function computeTotalRank(env) {
+async function computeTotalRank(env, all) {
+  await ensureIdeaTables(env);
   const now = Date.now();
   const rows = await env.DB.prepare(
     "SELECT u.id, u.nickname, u.created_at, " +
       "(SELECT COUNT(*) FROM reviews r WHERE r.user_id=u.id AND r.status='approved') + " +
       "(SELECT COUNT(*) FROM course_reviews cr WHERE cr.user_id=u.id AND cr.status='approved') AS reviews, " +
       "(SELECT COUNT(*) FROM teachers t WHERE t.created_by=u.id AND t.status='approved') + " +
-      "(SELECT COUNT(*) FROM courses c WHERE c.created_by=u.id AND c.status='approved') AS adds, " +
-      "(SELECT COALESCE(SUM(b.points),0) FROM bonus_log b WHERE b.user_id=u.id) AS bonus, " +
-      "(SELECT ver FROM avatars av WHERE av.user_id=u.id) AS avatar_ver " +
-      "FROM users u WHERE u.status='active'"
+    "(SELECT COUNT(*) FROM courses c WHERE c.created_by=u.id AND c.status='approved') AS adds, " +
+    "(SELECT COALESCE(SUM(b.points),0) FROM bonus_log b WHERE b.user_id=u.id) AS bonus, " +
+    "(SELECT COUNT(*) FROM idea_votes iv WHERE iv.user_id=u.id) AS votes, " +
+    "(SELECT ver FROM avatars av WHERE av.user_id=u.id) AS avatar_ver " +
+    "FROM users u WHERE u.status='active'"
   ).all();
-  return (rows.results || []).map((r) => {
+  const list = (rows.results || []).map((r) => {
     const days = Math.max(1, Math.floor((now - r.created_at) / 86400000) + 1);
     const bonus = Math.round((r.bonus || 0) * 10) / 10;
+    const votes = Number(r.votes || 0);
     return {
       id: r.id, nickname: r.nickname, days,
-      reviews: r.reviews || 0, adds: r.adds || 0, bonus,
+      reviews: r.reviews || 0, adds: r.adds || 0, bonus, votes,
       avatar_ver: r.avatar_ver || 0,
-      score: Math.round((days + (r.reviews || 0) * 1.5 + (r.adds || 0) + bonus) * 10) / 10,
+      score: Math.round((days + (r.reviews || 0) * 1.5 + (r.adds || 0) + bonus + votes) * 10) / 10,
     };
-  }).sort((a, b) => b.score - a.score || b.reviews - a.reviews || a.id - b.id).slice(0, 10);
+  }).sort((a, b) => b.score - a.score || b.reviews - a.reviews || a.id - b.id);
+  return all ? list : list.slice(0, 10);
 }
 
-async function computeMonthRank(env, monthKey) {
+async function computeMonthRank(env, monthKey, all) {
   await ensureContributionTables(env);
   await ensureUsageTable(env);
+  await ensureIdeaTables(env);
   await ensureAvatarTable(env);
   const [start, end] = shCycleRange(monthKey);
   const usageEnd = nextCycleKey(monthKey);
@@ -956,24 +1008,27 @@ async function computeMonthRank(env, monthKey) {
       "(SELECT COUNT(*) FROM reviews r WHERE r.user_id=u.id AND r.status='approved' AND r.created_at>=? AND r.created_at<?) + " +
       "(SELECT COUNT(*) FROM course_reviews cr WHERE cr.user_id=u.id AND cr.status='approved' AND cr.created_at>=? AND cr.created_at<?) AS reviews, " +
       "(SELECT COUNT(*) FROM teachers t WHERE t.created_by=u.id AND t.status='approved' AND t.created_at>=? AND t.created_at<?) + " +
-      "(SELECT COUNT(*) FROM courses c WHERE c.created_by=u.id AND c.status='approved' AND c.created_at>=? AND c.created_at<?) AS adds, " +
-      "(SELECT COALESCE(SUM(b.points),0) FROM bonus_log b WHERE b.user_id=u.id AND b.created_at>=? AND b.created_at<?) AS bonus, " +
-      "(SELECT ver FROM avatars av WHERE av.user_id=u.id) AS avatar_ver " +
-      "FROM users u WHERE u.status='active'"
-  ).bind(monthKey, usageEnd, start, end, start, end, start, end, start, end, start, end).all();
-  return (rows.results || []).map((r) => {
+    "(SELECT COUNT(*) FROM courses c WHERE c.created_by=u.id AND c.status='approved' AND c.created_at>=? AND c.created_at<?) AS adds, " +
+    "(SELECT COALESCE(SUM(b.points),0) FROM bonus_log b WHERE b.user_id=u.id AND b.created_at>=? AND b.created_at<?) AS bonus, " +
+    "(SELECT COUNT(*) FROM idea_votes iv WHERE iv.user_id=u.id AND iv.created_at>=? AND iv.created_at<?) AS votes, " +
+    "(SELECT ver FROM avatars av WHERE av.user_id=u.id) AS avatar_ver " +
+    "FROM users u WHERE u.status='active'"
+  ).bind(monthKey, usageEnd, start, end, start, end, start, end, start, end, start, end, start, end).all();
+  const list = (rows.results || []).map((r) => {
     const loginDays = Math.min(15, Number(r.login_days || 0));
     const reviews = Number(r.reviews || 0);
     const adds = Number(r.adds || 0);
     const bonus = Math.round(Number(r.bonus || 0) * 10) / 10;
+    const votes = Number(r.votes || 0);
     return {
       id: r.id, nickname: r.nickname, login_days: loginDays,
-      reviews, adds, bonus,
+      reviews, adds, bonus, votes,
       avatar_ver: r.avatar_ver || 0,
-      score: Math.round((loginDays + reviews * 1.5 + adds + bonus) * 10) / 10,
+      score: Math.round((loginDays + reviews * 1.5 + adds + bonus + votes) * 10) / 10,
     };
   }).filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || b.reviews - a.reviews || a.id - b.id).slice(0, 10);
+  .sort((a, b) => b.score - a.score || b.reviews - a.reviews || a.id - b.id);
+  return all ? list : list.slice(0, 10);
 }
 
 // 总榜称号：当前在名次区间内拥有，掉出区间收回；称号处于停用状态时停止新发，但原有在榜者仍按掉榜规则处理。
@@ -995,6 +1050,7 @@ async function reconcileTotalTitles(env, list) {
     const hs = await env.DB.prepare(
       "SELECT user_id FROM user_titles WHERE title_id=? AND source='rank_total'"
     ).bind(t.id).all();
+    const have = new Set((hs.results || []).map((x) => Number(x.user_id)));
     const remove = (hs.results || []).map((x) => Number(x.user_id)).filter((uid) => !expected[uid]);
     if (remove.length) {
       const ph = remove.map(() => '?').join(',');
@@ -1015,6 +1071,12 @@ async function reconcileTotalTitles(env, list) {
         "INSERT OR IGNORE INTO user_titles (user_id,title_id,acquired_at,source,source_ref,expires_at) " +
           "VALUES (?,?,?,'rank_total','total',NULL)"
       ).bind(Number(uid), t.id, now));
+      if (!have.has(Number(uid))) {
+        stmts.push(env.DB.prepare(
+          'INSERT INTO title_notices (user_id,title_id,title_name,kind,source_ref,created_at) ' +
+            "VALUES (?,?,?,'rank_total','total',?)"
+        ).bind(Number(uid), t.id, t.name || '', now));
+      }
     }
     if (stmts.length) await env.DB.batch(stmts);
   }
@@ -1056,6 +1118,7 @@ async function settleMonthlyTitles(env, force) {
     const hs = await env.DB.prepare(
       "SELECT user_id FROM user_titles WHERE title_id=? AND source='rank_month' AND source_ref=?"
     ).bind(t.id, prevKey).all();
+    const have = new Set((hs.results || []).map((x) => Number(x.user_id)));
     const remove = (hs.results || []).map((x) => Number(x.user_id)).filter((uid) => !expected[uid]);
     if (remove.length) {
       const ph = remove.map(() => '?').join(',');
@@ -1069,15 +1132,23 @@ async function settleMonthlyTitles(env, force) {
       ]);
     }
     const stmts = [];
+    let newAwards = 0;
     for (const uid of Object.keys(expected)) {
       stmts.push(env.DB.prepare(
         "INSERT OR IGNORE INTO user_titles (user_id,title_id,acquired_at,source,source_ref,expires_at) " +
           "VALUES (?,?,?,'rank_month',?,?)"
       ).bind(Number(uid), t.id, now, prevKey, curEnd));
+      if (!have.has(Number(uid))) {
+        newAwards++;
+        stmts.push(env.DB.prepare(
+          'INSERT INTO title_notices (user_id,title_id,title_name,kind,source_ref,created_at) ' +
+            "VALUES (?,?,?,'rank_month',?,?)"
+        ).bind(Number(uid), t.id, t.name || '', prevKey, now));
+      }
     }
     if (stmts.length) {
       await env.DB.batch(stmts);
-      awarded += stmts.length;
+      awarded += newAwards;
     }
   }
   await env.DB.prepare(
@@ -1123,7 +1194,9 @@ async function getContributionRank(env, board, monthKey, force) {
     }
   }
   const staleNoVer = Array.isArray(list) && list.length && !('avatar_ver' in list[0]);
-  if (force || !Array.isArray(list) || !list.length || staleNoVer || !updatedAt || localDay(updatedAt) !== today) {
+  // 2.12：旧缓存没有投票分字段，上线后首次访问强制按新规则重算一次。
+  const staleNoVote = Array.isArray(list) && list.length && !('votes' in list[0]);
+  if (force || !Array.isArray(list) || !list.length || staleNoVer || staleNoVote || !updatedAt || localDay(updatedAt) !== today) {
     list = board === 'total' ? await computeTotalRank(env) : await computeMonthRank(env, monthKey);
     updatedAt = now;
     await env.DB.prepare(
@@ -1360,11 +1433,31 @@ async function adminListTitles(env) {
   });
 }
 
-async function adminSaveTitle(req, env) {
+// App 内称号管理：只允许管理员 / 运营管理员用登录会话访问，不暴露管理口令。
+async function staffListTitles(req, env) {
+  const u = await requireActive(req, env);
+  if (!isStaffUser(u)) throw new HttpError(403, 'forbidden', '只有管理员或运营管理员能看称号数据');
+  return adminListTitles(env);
+}
+
+async function staffSaveTitle(req, env) {
+  const u = await requireActive(req, env);
+  if (!isStaffUser(u)) throw new HttpError(403, 'forbidden', '只有管理员或运营管理员能添加称号');
+  return adminSaveTitle(req, env, u, true);
+}
+
+async function adminSaveTitle(req, env, actor, createOnly) {
   await ensureTitleTables(env);
   const b = await body(req);
+  const auditTitle = async (action, targetType, detail) => {
+    if (actor) await auditStaff(env, req, actor, action, targetType, null, detail);
+    else await audit(env, 'admin', action, targetType, detail);
+  };
   const action = String(b.action || 'save');
   const id = Number(b.id) || 0;
+  if (createOnly && (id || action !== 'save')) {
+    throw new HttpError(400, 'create_only', 'App 内称号管理当前只支持添加新称号');
+  }
   if (action === 'delete') {
     if (!id) throw new HttpError(400, 'bad_input', '缺少称号 id');
     const row = await env.DB.prepare('SELECT id, name, mode, owner_id FROM titles WHERE id=?').bind(id).first();
@@ -1375,14 +1468,14 @@ async function adminSaveTitle(req, env) {
         env.DB.prepare('DELETE FROM user_equipped_title WHERE title_id=?').bind(id),
         env.DB.prepare('DELETE FROM titles WHERE id=?').bind(id),
       ]);
-      await audit(env, 'admin', 'delete_title', 'titles', String(id) + ':' + row.name);
+      await auditTitle('delete_title', 'titles', String(id) + ':' + row.name);
       return json({ ok: true, deleted: true });
     }
     await cleanupExpiredTitles(env);
     const own = await env.DB.prepare('SELECT COUNT(*) AS n FROM user_titles WHERE title_id=?').bind(id).first();
     if (own && own.n) throw new HttpError(409, 'owned', '还有用户拥有这个称号，不能删除；请改为停用');
     await env.DB.prepare('DELETE FROM titles WHERE id=?').bind(id).run();
-    await audit(env, 'admin', 'delete_title', 'titles', String(id) + ':' + row.name);
+    await auditTitle('delete_title', 'titles', String(id) + ':' + row.name);
     return json({ ok: true, deleted: true });
   }
   const old = id ? await env.DB.prepare('SELECT * FROM titles WHERE id=?').bind(id).first() : null;
@@ -1442,9 +1535,16 @@ async function adminSaveTitle(req, env) {
   const colorTo = cleanTitleColor(pick('color_to', '#1A4E86'), '结束颜色');
   const status = String(pick('status', 'active'));
   if (status !== 'active' && status !== 'disabled') throw new HttpError(400, 'bad_status', '状态不对');
-  const now = Date.now();
-  if (id) {
-    await env.DB.prepare(
+    const now = Date.now();
+    if (id) {
+      let personalWasOwned = true;
+      if (personal) {
+        const owned = await env.DB.prepare(
+          'SELECT 1 FROM user_titles WHERE user_id=? AND title_id=?'
+        ).bind(ownerId, id).first();
+        personalWasOwned = !!owned;
+      }
+      await env.DB.prepare(
       'UPDATE titles SET name=?, icon=?, description=?, mode=?, board=?, rank_min=?, rank_max=?, ' +
         'color_from=?, color_to=?, status=?, owner_id=?, updated_at=? WHERE id=?'
     ).bind(
@@ -1454,14 +1554,18 @@ async function adminSaveTitle(req, env) {
       mode === 'rank' ? rankMax : null,
       colorFrom, colorTo, status, personal ? ownerId : null, now, id
     ).run();
-    if (personal) {
-      // 历史数据自愈：编辑定制称号时顺带补上缺失的拥有记录。
-      await env.DB.prepare(
+      if (personal) {
+        // 历史数据自愈：编辑定制称号时顺带补上缺失的拥有记录。
+        await env.DB.prepare(
         "INSERT OR IGNORE INTO user_titles (user_id,title_id,acquired_at,source,source_ref,expires_at) " +
           "VALUES (?,?,?,'custom','admin',NULL)"
-      ).bind(ownerId, id, now).run();
-    }
-    await audit(env, 'admin', 'save_title', 'titles', String(id) + ':' + name);
+        ).bind(ownerId, id, now).run();
+        if (!personalWasOwned) {
+          await notifyTitleAward(env, ownerId, id, name, 'custom', 'admin');
+          await auditTitle('grant_title', 'users', String(ownerId) + ':' + id);
+        }
+      }
+      await auditTitle('save_title', 'titles', String(id) + ':' + name);
   } else {
     const insTitle = env.DB.prepare(
       'INSERT INTO titles (name, icon, description, mode, board, rank_min, rank_max, color_from, color_to, status, owner_id, created_by, created_at, updated_at) ' +
@@ -1490,9 +1594,10 @@ async function adminSaveTitle(req, env) {
     }
     const newId = Number((ins && ins.meta && ins.meta.last_row_id) || 0);
     if (personal) {
-      await audit(env, 'admin', 'grant_title', 'users', String(ownerId) + ':' + newId);
+      await notifyTitleAward(env, ownerId, newId, name, 'custom', 'admin');
+      await auditTitle('grant_title', 'users', String(ownerId) + ':' + newId);
     }
-    await audit(env, 'admin', 'create_title', 'titles', String(newId) + ':' + name);
+    await auditTitle('create_title', 'titles', String(newId) + ':' + name);
     if (mode === 'rank' && board === 'month') lastMonthlySettleTry = '';
     if (mode === 'rank' && board === 'total') {
       await env.DB.prepare('DELETE FROM contribution_rank WHERE slot=?').bind('total').run();
@@ -1551,6 +1656,7 @@ async function adminGrantTitle(req, env) {
   ).bind(target.id, titleId, now).run();
   await audit(env, 'admin', 'grant_title', 'users', String(target.id) + ':' + titleId);
   const granted = !!(ins && ins.meta && ins.meta.changes);
+  if (granted) await notifyTitleAward(env, target.id, titleId, t.name, 'exclusive', 'admin');
   return json({ ok: true, granted, message: granted ? '已发放给 ' + target.nickname : '对方已经拥有这个称号' });
 }
 
@@ -2048,6 +2154,8 @@ async function removeTeacherSubject(req, env, id, sid) {
 }
 
 async function saveReview(req, env) {
+  // 管理员 / 运营管理员也是平台用户：这里只要求账号 active，不按 staff 角色拦截，
+  // 他们同样可以给自己的老师评价（修改也只能改自己的）。
   const u = await requireActive(req, env);
   const b = await body(req);
   const teacherId = Number(b.teacher_id);
@@ -2192,7 +2300,7 @@ async function badgeCounts(req, env) {
       "WHERE rv.user_id=? AND l.user_id<>? AND rv.status='approved' " +
       'AND COALESCE(f.first_at,l.created_at)>?' +
     ')';
-  const [reply, like, ticket, dm] = await Promise.all([
+const [reply, like, ticket, dm, title] = await Promise.all([
     env.DB.prepare(replyQ).bind(
       u.id, u.id, effectiveSince, u.id, u.id, effectiveSince,
       u.id, u.id, effectiveSince, u.id, u.id, effectiveSince
@@ -2203,18 +2311,22 @@ async function badgeCounts(req, env) {
     env.DB.prepare(
       'SELECT COUNT(*) AS n FROM ticket_ledger WHERE user_id=? AND delta>0 AND created_at>?'
     ).bind(u.id, effectiveSince).first(),
-    env.DB.prepare(
-      'SELECT COUNT(*) AS n FROM user_messages WHERE user_id=? AND from_admin=1 AND created_at>?'
-    ).bind(u.id, effectiveSince).first(),
-  ]);
+  env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM user_messages WHERE user_id=? AND from_admin=1 AND created_at>?'
+  ).bind(u.id, effectiveSince).first(),
+  env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM title_notices WHERE user_id=? AND created_at>?'
+  ).bind(u.id, effectiveSince).first(),
+]);
   const nReply = Number((reply && reply.n) || 0);
   const nLike = Number((like && like.n) || 0);
-  const nTicket = Number((ticket && ticket.n) || 0);
-  const nDm = Number((dm && dm.n) || 0);
-  return json({
-    ok: true, feedback, reports,
-    notif: { reply: nReply, like: nLike, ticket: nTicket, dm: nDm, total: nReply + nLike + nTicket + nDm },
-  });
+const nTicket = Number((ticket && ticket.n) || 0);
+const nDm = Number((dm && dm.n) || 0);
+const nTitle = Number((title && title.n) || 0);
+return json({
+  ok: true, feedback, reports,
+  notif: { reply: nReply, like: nLike, ticket: nTicket, dm: nDm, title: nTitle, total: nReply + nLike + nTicket + nDm + nTitle },
+});
 }
 
 /**
@@ -2315,10 +2427,10 @@ async function listNotifications(req, env) {
     ticket_ref: x.source_ref || '',
   }));
   // 管理员 ↔ 用户私信：双方消息都进消息中心；用户自己的回复不显示为“未读”。
-  const rsM = await env.DB.prepare(
-    'SELECT id, from_admin, body, created_at FROM user_messages ' +
-      'WHERE user_id=? ORDER BY id DESC LIMIT 100'
-  ).bind(u.id).all();
+const rsM = await env.DB.prepare(
+  'SELECT id, from_admin, body, created_at FROM user_messages ' +
+  'WHERE user_id=? ORDER BY id DESC LIMIT 100'
+).bind(u.id).all();
   const dmItems = (rsM.results || []).map((x) => ({
     src: 'dm',
     id: x.id,
@@ -2332,9 +2444,30 @@ async function listNotifications(req, env) {
     cname: null,
     teacher_id: null,
     course_id: null,
-    from_admin: Number(x.from_admin) || 0,
-  }));
-  const merged = (rsA.results || []).concat(rsB.results || [], ticketItems, dmItems)
+  from_admin: Number(x.from_admin) || 0,
+}));
+const rsTi = await env.DB.prepare(
+  'SELECT id, title_id, title_name, kind, source_ref, created_at FROM title_notices ' +
+  'WHERE user_id=? ORDER BY id DESC LIMIT 100'
+).bind(u.id).all();
+const titleItems = (rsTi.results || []).map((x) => ({
+  src: 'ti',
+  id: x.id,
+  body: '你获得了称号「' + (x.title_name || '') + '」',
+  created_at: x.created_at,
+  review_id: null,
+  review_body: '',
+  nickname: '哈威工具箱',
+  seq: 0,
+  tname: null,
+  cname: null,
+  teacher_id: null,
+  course_id: null,
+  title_id: Number(x.title_id || 0),
+  title_name: x.title_name || '',
+  title_kind: x.kind || '',
+}));
+const merged = (rsA.results || []).concat(rsB.results || [], ticketItems, dmItems, titleItems)
     .filter((x) => (x.created_at || 0) > clearedAt)
     .sort((x, y) => (y.created_at || 0) - (x.created_at || 0))
     .slice(0, 100);
@@ -2360,9 +2493,12 @@ async function listNotifications(req, env) {
     report_id: x.src === 'rr' ? (x.review_id || null) : null,
     amount: x.src === 'tk' ? (x.amount || 0) : 0,
     ticket_source: x.src === 'tk' ? (x.ticket_source || '') : '',
-    ticket_ref: x.src === 'tk' ? (x.ticket_ref || '') : '',
-    from_admin: x.src === 'dm' ? (x.from_admin ? 1 : 0) : 0,
-  }));
+  ticket_ref: x.src === 'tk' ? (x.ticket_ref || '') : '',
+  from_admin: x.src === 'dm' ? (x.from_admin ? 1 : 0) : 0,
+  title_id: x.src === 'ti' ? (x.title_id || 0) : 0,
+  title_name: x.src === 'ti' ? (x.title_name || '') : '',
+  title_kind: x.src === 'ti' ? (x.title_kind || '') : '',
+}));
   // 2.5.8：管理员把反馈整理掉了（status='deleted'）之后，消息照旧留着，但不该再显示
   // 「继续回复」——那条线程管理员已经不看了，回了也没人看。
   const fids = items.filter((x) => x.src === 'fr' && x.feedback_id).map((x) => x.feedback_id);
@@ -2957,6 +3093,7 @@ async function createCourse(req, env) {
 }
 
 async function saveCourseReview(req, env) {
+  // 同 saveReview：运营管理员拥有普通用户的课程评价权限，不能因为 is_ops 拒绝。
   const u = await requireActive(req, env);
   const b = await body(req);
   const courseId = Number(b.course_id);
@@ -5212,14 +5349,20 @@ async function adminRoute(req, env, p, m) {
   if (p === '/api/admin/tickets/batch' && m === 'POST') return adminBatchTickets(req, env);
   if (p === '/api/admin/tickets/grant' && m === 'POST') return adminManualTickets(req, env);
 
-  if (p === '/api/admin/overview' && m === 'GET') {
-    const one = async (sql) => (await env.DB.prepare(sql).first()) || {};
-    const a = await one("SELECT COUNT(*) AS n FROM reviews WHERE status='pending'");
-    const b = await one("SELECT COUNT(*) AS n FROM teachers WHERE status='pending'");
-    const c = await one("SELECT COUNT(*) AS n FROM users WHERE status='pending'");
-    const d = await one("SELECT COUNT(*) AS n FROM reports WHERE status='open'");
-    return json({ ok: true, pending_reviews: a.n || 0, pending_teachers: b.n || 0, pending_users: c.n || 0, open_reports: d.n || 0 });
-  }
+if (p === '/api/admin/overview' && m === 'GET') {
+  const one = async (sql) => (await env.DB.prepare(sql).first()) || {};
+  const a = await one("SELECT COUNT(*) AS n FROM reviews WHERE status='pending'");
+  const b = await one("SELECT COUNT(*) AS n FROM teachers WHERE status='pending'");
+  const c = await one("SELECT COUNT(*) AS n FROM users WHERE status='pending'");
+  const d = await one("SELECT COUNT(*) AS n FROM reports WHERE status='open'");
+  const e = await one("SELECT COUNT(*) AS n FROM reviews WHERE status='approved'");
+  const f = await one("SELECT COUNT(*) AS n FROM teachers WHERE status='approved'");
+  return json({
+    ok: true,
+    pending_reviews: a.n || 0, pending_teachers: b.n || 0, pending_users: c.n || 0, open_reports: d.n || 0,
+    approved_reviews: e.n || 0, approved_teachers: f.n || 0,
+  });
+}
 
   if (p === '/api/admin/reviews' && m === 'GET') {
     const rs = await env.DB.prepare(
@@ -5622,6 +5765,7 @@ async function listIdeas(req, env) {
 
 async function voteIdea(req, env, id) {
   await ensureIdeaTables(env);
+  await ensureContributionTables(env);
   const u = await requireActive(req, env);
   const b = await body(req);
   const idea = await env.DB.prepare('SELECT id, status FROM ideas WHERE id=?').bind(id).first();
@@ -5655,6 +5799,9 @@ async function voteIdea(req, env, id) {
   if (!r || !r.meta || r.meta.changes !== 1) {
     throw new HttpError(409, 'already_voted', '这个想法你已经投过了');
   }
+  // 投票 +1 贡献值；贡献榜缓存立即失效，避免刚投完榜还停在旧分数。
+  await env.DB.prepare('DELETE FROM contribution_rank WHERE slot IN (?,?)')
+    .bind('total', 'month:' + shCycleKey(Date.now())).run();
   const cs = await env.DB.prepare(
     'SELECT choice, COUNT(*) AS n FROM idea_votes WHERE idea_id=? GROUP BY choice'
   ).bind(id).all();
@@ -5668,7 +5815,7 @@ async function voteIdea(req, env, id) {
   const voted = idx === 0 ? 'a' : (idx === 1 ? 'b' : 'v');
   return json({
     ok: true, voted, voted_option: optionId,
-    a_count: first, b_count: second, total: all
+    a_count: first, b_count: second, total: all, contribution_point: 1
   });
 }
 
