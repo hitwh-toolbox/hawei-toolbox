@@ -7,11 +7,12 @@
 - **2.12.0**：`POST /api/ideas/{id}/vote` 成功响应新增 `contribution_point: 1`；
 - **2.12.0**：`GET /api/notifications` 新增 `src="ti"` 称号提醒，带 `title_id`、`title_name`、`title_kind`；
 - **2.12.0**：`GET /api/badge?since=` 的 `notif` 新增 `title`，`total` 已包含称号未读数；
-- **2.12.0**：新增 `GET /api/staff/titles`、`POST /api/staff/title`，管理员 / 运营管理员 Bearer 会话可用；`POST` 目前只允许新增称号；
+- **2.12.0**：新增 `GET /api/staff/titles`、`POST /api/staff/title`，管理员 / 运营管理员 Bearer 会话可用（后续 2.12.2 支持编辑 / 删除）；
 - **2.12.0**：明确运营管理员作为普通用户可提交 / 修改自己的老师 / 课程评价；
 - **2.12.0**：`GET /api/admin/overview`（管理口令）新增 `approved_reviews`、`approved_teachers`（网页后台使用）；
 - **2.12.0**：Android 接入 App 称号管理、贡献值排名、称号提醒；iOS 可选同步项见 [2.12.0 同步说明](ios-2.12-sync.md)。
 - **2.12.1**：Android App 称号管理颜色固定为绿 / 蓝 / 紫 / 金 / 红五种预设；后端 API 无变化。
+- **2.12.2**：`POST /api/staff/title` 对管理员 / 运营管理员支持创建、编辑（`id`）、停用（`status=disabled`）和删除（`action=delete`）；Android 称号管理页面同步加入编辑 / 删除按钮。
 
 ## 2026-12-15
 

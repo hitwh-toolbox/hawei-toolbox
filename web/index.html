@@ -174,7 +174,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   </div>
   <div style="display:flex;align-items:center;gap:10px">
     <div id="userbar"></div>
-<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.12.1.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
+<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.12.2.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
   </div>
 </header>
 <main>
@@ -189,6 +189,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   <div id="logs" class="page">
     <h2 class="page-title">📋 更新日志 <button onclick="showPage('home')">← 返回首页</button></h2>
 <div class="card logs-card">
+<div class="log-item"><span class="log-date">2.12.2</span><ul><li>App 内称号管理支持编辑、停用和删除，运营管理员同样可用</li></ul></div>
 <div class="log-item"><span class="log-date">2.12.1</span><ul><li>App 内称号管理的颜色改为固定五种预设：绿 / 蓝 / 紫 / 金 / 红，不再手填颜色</li></ul></div>
 <div class="log-item"><span class="log-date">2.12.0</span><ul><li>雨课堂「正在上课」改为点课自动进入；遇到动态码时提示前往微信扫码进入课堂</li><li>投票后贡献值 +1，之前投过的票也会自动计入；贡献值明细新增投票分</li><li>「我的」页面贡献值显示自己的排名</li><li>管理后台评价数量显示真实数量，不再显示 200+</li><li>获得贡献榜称号 / 定制称号时，消息中心会收到提醒</li><li>管理员和运营管理员可在 App 内「称号管理」查看现有称号并添加新称号</li><li>运营管理员可使用老师 / 课程评价等全部普通用户功能</li></ul></div>
 <div class="log-item"><span class="log-date">2.11.0</span><ul><li>安卓：雨课堂课件批量导出改为点右侧方框选择、点左侧打开课件预览</li><li>安卓接入运营管理员：数据看板、反馈箱、投票管理、老师/课程编辑和评价删除</li><li>下载优化：下载缓冲从 8KB 提到 128KB，并加缓冲写盘，改善弱网下载</li></ul></div>
@@ -588,8 +589,9 @@ window.addEventListener('hashchange', function () { render(hashPage()); });
 
 /* ===== 更新提示弹窗（改 DW_UPDATE.ver 即可让弹窗重新出现）===== */
 var DW_UPDATE = {
-  ver: '2.12.1',
-  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.12.1 更新</div>'
+  ver: '2.12.2',
+  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.12.2 更新</div>'
+        + '<div>App 称号管理支持编辑、停用、删除（管理员 / 运营管理员）</div>'
         + '<div>App 内称号管理改为五种预设渐变：绿 / 蓝 / 紫 / 金 / 红</div>'
         + '<div>雨课堂点课自动进课堂；遇到动态码提示去微信扫码</div>'
         + '<div>投票贡献值 +1（历史投票也计入）；「我的」贡献值显示排名</div>'

@@ -203,7 +203,7 @@ POST /api/admin/life/report       {"id":1,"action":"resolve|reopen"}
 > **所有登录用户都能用**（包括 `is_ops=1`、`is_admin=1` 的账号，用他们自己的普通用户身份）；不需要管理口令。
 > 下列用户侧接口全部要求 `Authorization: Bearer <token>`（未登录 401）。
 > 网页后台的称号管理（管理口令接口）仍只给完整管理员；2.12.0 起 App 内称号管理新增
-> `GET /api/staff/titles`、`POST /api/staff/title`（管理员 / 运营管理员 Bearer 可用，只允许新增称号），见
+> `GET /api/staff/titles`、`POST /api/staff/title`（管理员 / 运营管理员 Bearer 可用，支持新增 / 编辑 / 删除），见
 > [2.12.0 同步说明](ios-2.12-sync.md) 和 §7。
 
 ### 6.1 入口与展示位置
@@ -434,7 +434,7 @@ struct TitleCenterResponse: Decodable {
 
 - 运营管理员 / 完整管理员**作为普通用户**照常能用称号（兑换、佩戴、看自己的称号）；不要因为 `is_ops=1` 就隐藏「我的称号」
 - 网页管理口令的「称号与兑换券」后台（`/api/admin/titles*`、`/api/admin/tickets*`）仍只给完整管理员；运营管理员调用会拒绝
-- App 内称号管理走 `/api/staff/titles`、`/api/staff/title`（管理员 / 运营管理员 Bearer 可用，POST 只允许新增）；iOS 可选接入
+- App 内称号管理走 `/api/staff/titles`、`/api/staff/title`（管理员 / 运营管理员 Bearer 可用，POST 支持新增 / 编辑 / 删除）；iOS 可选接入
 - iOS 客户端不接入任何后台管理口令；只使用社区账号 token。
 
 ## 7. 客户端不要改动/不要显示的入口
@@ -460,7 +460,7 @@ struct TitleCenterResponse: Decodable {
    看不到老师/课程删除按钮。
 6. 运营管理员打开数据面板成功；运营管理员打开生活点评后台管理动作成功。
 7. 运营管理员访问用户管理、网页管理口令的称号 / 券后台、备份时服务端返回 403 或 401；
-   2.12.0 起 App 内 `/api/staff/titles`、`/api/staff/title` 对管理员 / 运营管理员开放（POST 只允许新增）。
+ 2.12.0 起 App 内 `/api/staff/titles`、`/api/staff/title` 对管理员 / 运营管理员开放；2.12.2 起 POST 支持新增 / 编辑 / 删除。
 8. 所有运营管理员操作在网页后台「操作日志」中可见，记到具体账号、角色、动作、
    修改前后和来源；运营管理员自己看不到操作日志。
 9. 未登录点「我的称号」引导登录；登录后进入称号页，看到「我的兑换券 N 张」和称号列表，

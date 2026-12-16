@@ -18,7 +18,7 @@ import android.widget.TextView;
 import java.util.Map;
 
 /**
- * 管理员 / 运营管理员的「称号管理」页：展示现有称号数据，并在 App 内新增称号。
+ * 管理员 / 运营管理员的「称号管理」页：展示现有称号，并支持新增、编辑、停用和删除。
  * 使用登录会话调用 /api/staff/titles 与 /api/staff/title，不依赖网页后台口令。
  */
 public class TitleAdminPage {
@@ -30,6 +30,8 @@ public class TitleAdminPage {
     private static final String[] COLOR_LABELS = {"绿", "蓝", "紫", "金", "红"};
     private static final String[] COLOR_FROM = {"#38A169", "#2B6CB0", "#6B46C1", "#D69E2E", "#C53030"};
     private static final String[] COLOR_TO = {"#2C7A7B", "#1A4E86", "#B83280", "#DD6B20", "#742A2A"};
+    private static final String[] STATUS_LABELS = {"启用", "停用"};
+    private static final String[] STATUS_VALUES = {"active", "disabled"};
 
     public static MainActivity.Page page(final Activity a, final MainActivity host) {
         final LinearLayout inner = Ui.column(a);
@@ -64,7 +66,7 @@ public class TitleAdminPage {
         add.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                host.push(new MainActivity.Page(form(a, host), "添加称号", true));
+                host.push(new MainActivity.Page(form(a, host, null), "添加称号", true));
             }
         });
         refresh.setOnClickListener(new View.OnClickListener() {
@@ -84,7 +86,7 @@ public class TitleAdminPage {
                 Net.call("GET", "/api/staff/titles", null, Account.token(a), new Net.Cb() {
                     @Override
                     public void ok(Object body) {
-                        renderList(a, list, body);
+                        renderList(a, list, body, host, load[0]);
                     }
 
                     @Override
@@ -109,7 +111,8 @@ public class TitleAdminPage {
         return p;
     }
 
-    private static void renderList(Activity a, LinearLayout box, Object body) {
+    private static void renderList(Activity a, LinearLayout box, Object body,
+                                   MainActivity host, Runnable reload) {
         Map<String, Object> root = Net.Json.obj(body);
         java.util.List<Object> titles = Net.Json.arr(root, "titles");
         Map<String, Object> stats = Net.Json.obj(root.get("stats"));
@@ -122,7 +125,7 @@ public class TitleAdminPage {
         long disabled = (long) Net.Json.num(stats, "disabled", 0);
         summary.addView(Ui.tv(a, "共 " + total + " 个 · 启用 " + active + " · 停用 " + disabled,
                 13, Ui.TEXT_SUB, false));
-        TextView hint = Ui.hint(a, "点「添加称号」可以新建兑换 / 专属 / 贡献榜称号；个人定制称号需要填写收件人用户编号。");
+        TextView hint = Ui.hint(a, "点「添加称号」可以新建；点每条称号下面的「编辑 / 删除」可以修改、停用或删除。个人定制称号需要填写收件人用户编号。");
         hint.setPadding(0, Ui.dp(a, 6), 0, 0);
         summary.addView(hint);
         box.addView(summary);
@@ -136,11 +139,12 @@ public class TitleAdminPage {
         }
         for (int i = 0; i < titles.size(); i++) {
             final Map<String, Object> t = Net.Json.obj(titles.get(i));
-            box.addView(titleCard(a, t));
+            box.addView(titleCard(a, t, host, reload));
         }
     }
 
-    private static View titleCard(Activity a, Map<String, Object> t) {
+    private static View titleCard(Activity a, final Map<String, Object> t,
+                                  final MainActivity host, final Runnable reload) {
         String name = Net.Json.str(t, "name", "未命名称号");
         String icon = Net.Json.str(t, "icon", "");
         String mode = Net.Json.str(t, "mode", "redeem");
@@ -194,6 +198,55 @@ public class TitleAdminPage {
             desc.setPadding(0, Ui.dp(a, 4), 0, 0);
             card.addView(desc);
         }
+
+        final long titleId = (long) Net.Json.num(t, "id", 0);
+        LinearLayout acts = Ui.row(a);
+        acts.setGravity(Gravity.END);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.topMargin = Ui.dp(a, 8);
+        acts.setLayoutParams(alp);
+        TextView edit = Ui.tv(a, "编辑", 12.5f, Ui.BRAND, true);
+        edit.setPadding(Ui.dp(a, 10), Ui.dp(a, 4), Ui.dp(a, 10), Ui.dp(a, 4));
+        edit.setClickable(true);
+        edit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                host.push(new MainActivity.Page(form(a, host, t), "编辑称号", true));
+            }
+        });
+        acts.addView(edit);
+        TextView del = Ui.tv(a, "删除", 12.5f, 0xFFC53030, true);
+        del.setPadding(Ui.dp(a, 10), Ui.dp(a, 4), Ui.dp(a, 10), Ui.dp(a, 4));
+        del.setClickable(true);
+        del.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Ui.confirm(a, "删除称号「" + name + "」？",
+                        "普通专属称号还有用户拥有时不能删除，可以改成停用；个人定制称号会连同拥有记录一起删除。",
+                        "删除", new Runnable() {
+                            @Override
+                            public void run() {
+                                Net.call("POST", "/api/staff/title",
+                                        "{\"id\":" + titleId + ",\"action\":\"delete\"}",
+                                        Account.token(a), new Net.Cb() {
+                                            @Override
+                                            public void ok(Object j) {
+                                                Ui.toast(a, "称号已删除");
+                                                if (reload != null) reload.run();
+                                            }
+
+                                            @Override
+                                            public void fail(String msg) {
+                                                Ui.toast(a, msg);
+                                            }
+                                        });
+                            }
+                        });
+            }
+        });
+        acts.addView(del);
+        card.addView(acts);
         return card;
     }
 
@@ -214,18 +267,42 @@ public class TitleAdminPage {
         }
     }
 
-    private static View form(final Activity a, final MainActivity host) {
+    private static int valueIndex(String[] values, String value, int fallback) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(value)) return i;
+        }
+        return fallback;
+    }
+
+    private static int colorIndex(Map<String, Object> t) {
+        if (t == null) return 1;
+        String from = Net.Json.str(t, "color_from", "");
+        String to = Net.Json.str(t, "color_to", "");
+        for (int i = 0; i < COLOR_FROM.length; i++) {
+            if (COLOR_FROM[i].equalsIgnoreCase(from) && COLOR_TO[i].equalsIgnoreCase(to)) return i;
+        }
+        return 1;
+    }
+
+    private static View form(final Activity a, final MainActivity host,
+                             final Map<String, Object> edit) {
+        final boolean editing = edit != null;
+        final long editId = editing ? (long) Net.Json.num(edit, "id", 0) : 0;
+        final boolean editPersonal = editing && (long) Net.Json.num(edit, "owner_id", 0) > 0;
         final LinearLayout inner = Ui.column(a);
 
         LinearLayout basic = Ui.card(a);
-        basic.addView(Ui.sectionTitle(a, "称号信息"));
-        final EditText name = Ui.input(a, "", InputType.TYPE_CLASS_TEXT);
+        basic.addView(Ui.sectionTitle(a, editing ? "编辑称号" : "称号信息"));
+        final EditText name = Ui.input(a, editing ? Net.Json.str(edit, "name", "") : "",
+                InputType.TYPE_CLASS_TEXT);
         name.setHint("名称，例如：雨课堂达人");
         basic.addView(name);
-        final EditText icon = Ui.input(a, "", InputType.TYPE_CLASS_TEXT);
+        final EditText icon = Ui.input(a, editing ? Net.Json.str(edit, "icon", "") : "",
+                InputType.TYPE_CLASS_TEXT);
         icon.setHint("图标（可选），例如 🎓");
         basic.addView(icon);
-        final EditText desc = Ui.input(a, "", InputType.TYPE_CLASS_TEXT);
+        final EditText desc = Ui.input(a, editing ? Net.Json.str(edit, "description", "") : "",
+                InputType.TYPE_CLASS_TEXT);
         desc.setHint("说明（可选）");
         basic.addView(desc);
         inner.addView(basic);
@@ -237,6 +314,9 @@ public class TitleAdminPage {
                 android.R.layout.simple_spinner_item, MODE_LABELS);
         ma.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         mode.setAdapter(ma);
+        mode.setSelection(editPersonal ? 1 : valueIndex(MODE_VALUES,
+                editing ? Net.Json.str(edit, "mode", "redeem") : "redeem", 0));
+        if (editPersonal) mode.setEnabled(false);
         modeCard.addView(mode);
 
         final Spinner board = new Spinner(a);
@@ -244,11 +324,16 @@ public class TitleAdminPage {
                 android.R.layout.simple_spinner_item, BOARD_LABELS);
         ba.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         board.setAdapter(ba);
+        board.setSelection(editing && "month".equals(Net.Json.str(edit, "board", "")) ? 1 : 0);
         modeCard.addView(Ui.hint(a, "贡献榜称号才使用下面两项："));
         modeCard.addView(board);
-        final EditText rankMin = Ui.numInput(a, "1");
+        long min0 = editing ? (long) Net.Json.num(edit, "rank_min", 1) : 1;
+        long max0 = editing ? (long) Net.Json.num(edit, "rank_max", 10) : 10;
+        if (min0 <= 0) min0 = 1;
+        if (max0 <= 0) max0 = 10;
+        final EditText rankMin = Ui.numInput(a, String.valueOf(min0));
         rankMin.setHint("起始名次 1-10");
-        final EditText rankMax = Ui.numInput(a, "10");
+        final EditText rankMax = Ui.numInput(a, String.valueOf(max0));
         rankMax.setHint("结束名次 1-10");
         LinearLayout rankRow = Ui.row(a);
         rankRow.addView(rankMin, new LinearLayout.LayoutParams(0,
@@ -263,11 +348,17 @@ public class TitleAdminPage {
         personal.setText("个人定制称号（仅专属称号）");
         personal.setTextColor(Ui.TEXT_MAIN);
         personal.setTextSize(13.5f);
+        personal.setChecked(editPersonal);
+        if (editing) personal.setEnabled(false);
         modeCard.addView(personal);
-        final EditText ownerSeq = Ui.numInput(a, "");
+        long seq0 = editPersonal ? (long) Net.Json.num(edit, "owner_seq", 0) : 0;
+        final EditText ownerSeq = Ui.numInput(a, seq0 > 0 ? String.valueOf(seq0) : "");
         ownerSeq.setHint("收件人用户编号，例如 00012");
+        if (editing) ownerSeq.setEnabled(false);
         modeCard.addView(ownerSeq);
-        TextView customHint = Ui.hint(a, "开启个人定制后，称号会立即发给填写用户编号的同学，创建后不能更换收件人。");
+        TextView customHint = Ui.hint(a, editing
+                ? "编辑时不能更换收件人或切换定制属性；个人定制称号只可修改名称、图标、说明、颜色和状态。"
+                : "开启个人定制后，称号会立即发给填写用户编号的同学，创建后不能更换收件人。");
         customHint.setPadding(0, 0, 0, Ui.dp(a, 6));
         modeCard.addView(customHint);
         inner.addView(modeCard);
@@ -279,15 +370,27 @@ public class TitleAdminPage {
                 android.R.layout.simple_spinner_item, COLOR_LABELS);
         ca.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         color.setAdapter(ca);
-        color.setSelection(1);
+        color.setSelection(colorIndex(edit));
         colorCard.addView(Ui.hint(a, "与网页后台一致，只能从五种预设渐变里选：绿 / 蓝 / 紫 / 金 / 红。"));
         colorCard.addView(color);
         inner.addView(colorCard);
 
+        LinearLayout statusCard = Ui.card(a);
+        statusCard.addView(Ui.sectionTitle(a, "状态"));
+        final Spinner status = new Spinner(a);
+        ArrayAdapter<String> sa = new ArrayAdapter<String>(a,
+                android.R.layout.simple_spinner_item, STATUS_LABELS);
+        sa.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        status.setAdapter(sa);
+        status.setSelection(editing && "disabled".equals(Net.Json.str(edit, "status", "active")) ? 1 : 0);
+        statusCard.addView(status);
+        inner.addView(statusCard);
+
         final TextView err = Ui.tv(a, "", 12.5f, 0xFFC53030, false);
         err.setPadding(0, Ui.dp(a, 8), 0, 0);
         inner.addView(err);
-        final TextView submit = Ui.button(a, "添加称号", Ui.BRAND);
+        final String submitLabel = editing ? "保存修改" : "添加称号";
+        final TextView submit = Ui.button(a, submitLabel, Ui.BRAND);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.topMargin = Ui.dp(a, 10);
@@ -308,6 +411,9 @@ public class TitleAdminPage {
                 int cIdx = Math.max(0, Math.min(COLOR_LABELS.length - 1, color.getSelectedItemPosition()));
                 String cf = COLOR_FROM[cIdx];
                 String ct = COLOR_TO[cIdx];
+                int statusIdx = Math.max(0, Math.min(STATUS_VALUES.length - 1,
+                        status.getSelectedItemPosition()));
+                String statusValue = STATUS_VALUES[statusIdx];
                 if (nm.length() == 0) { err.setText("先填称号名称"); return; }
                 if (isPersonal && !"exclusive".equals(md)) {
                     err.setText("个人定制只能用于专属称号"); return;
@@ -324,7 +430,7 @@ public class TitleAdminPage {
                         err.setText("名次要填 1-10，且起始不能大于结束"); return;
                     }
                 }
-                if (isPersonal) {
+                if (isPersonal && !editing) {
                     try {
                         seq = Long.parseLong(ownerSeq.getText().toString().trim());
                     } catch (Exception e) {
@@ -334,19 +440,22 @@ public class TitleAdminPage {
                 }
 
                 StringBuilder js = new StringBuilder();
-                js.append("{\"name\":\"").append(Account.esc(nm))
+                js.append("{");
+                if (editing) js.append("\"id\":").append(editId).append(",");
+                js.append("\"name\":\"").append(Account.esc(nm))
                         .append("\",\"icon\":\"").append(Account.esc(ic))
                         .append("\",\"description\":\"").append(Account.esc(ds))
                         .append("\",\"mode\":\"").append(md)
                         .append("\",\"color_from\":\"").append(Account.esc(cf))
                         .append("\",\"color_to\":\"").append(Account.esc(ct))
-                        .append("\",\"status\":\"active\",\"personal\":").append(isPersonal);
+                        .append("\",\"status\":\"").append(statusValue)
+                        .append("\",\"personal\":").append(isPersonal);
                 if ("rank".equals(md)) {
                     js.append(",\"board\":\"").append(bd)
                             .append("\",\"rank_min\":").append(min)
                             .append(",\"rank_max\":").append(max);
                 }
-                if (isPersonal) {
+                if (isPersonal && !editing) {
                     js.append(",\"owner_seq\":").append(seq);
                 }
                 js.append("}");
@@ -355,14 +464,14 @@ public class TitleAdminPage {
                 Net.call("POST", "/api/staff/title", js.toString(), Account.token(a), new Net.Cb() {
                     @Override
                     public void ok(Object j) {
-                        Ui.toast(a, "称号已添加");
+                        Ui.toast(a, editing ? "称号已保存" : "称号已添加");
                         host.pop();
                     }
 
                     @Override
                     public void fail(String msg) {
                         submit.setEnabled(true);
-                        submit.setText("添加称号");
+                        submit.setText(submitLabel);
                         err.setText(msg);
                     }
                 });

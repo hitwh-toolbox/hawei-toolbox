@@ -1443,10 +1443,10 @@ async function staffListTitles(req, env) {
 async function staffSaveTitle(req, env) {
   const u = await requireActive(req, env);
   if (!isStaffUser(u)) throw new HttpError(403, 'forbidden', '只有管理员或运营管理员能添加称号');
-  return adminSaveTitle(req, env, u, true);
+  return adminSaveTitle(req, env, u);
 }
 
-async function adminSaveTitle(req, env, actor, createOnly) {
+async function adminSaveTitle(req, env, actor) {
   await ensureTitleTables(env);
   const b = await body(req);
   const auditTitle = async (action, targetType, detail) => {
@@ -1455,9 +1455,6 @@ async function adminSaveTitle(req, env, actor, createOnly) {
   };
   const action = String(b.action || 'save');
   const id = Number(b.id) || 0;
-  if (createOnly && (id || action !== 'save')) {
-    throw new HttpError(400, 'create_only', 'App 内称号管理当前只支持添加新称号');
-  }
   if (action === 'delete') {
     if (!id) throw new HttpError(400, 'bad_input', '缺少称号 id');
     const row = await env.DB.prepare('SELECT id, name, mode, owner_id FROM titles WHERE id=?').bind(id).first();
