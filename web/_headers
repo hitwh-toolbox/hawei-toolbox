@@ -11,3 +11,6 @@
 /app-ios.ipa
   Cache-Control: public, max-age=300
   X-Content-Type-Options: nosniff
+
+/announcement.json
+  Cache-Control: no-cache

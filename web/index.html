@@ -174,7 +174,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   </div>
   <div style="display:flex;align-items:center;gap:10px">
     <div id="userbar"></div>
-<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.12.2.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
+<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.13.0.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
   </div>
 </header>
 <main>
@@ -189,6 +189,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   <div id="logs" class="page">
     <h2 class="page-title">📋 更新日志 <button onclick="showPage('home')">← 返回首页</button></h2>
 <div class="card logs-card">
+<div class="log-item"><span class="log-date">2.13.0</span><ul><li>新增实时公告弹窗：App 和网页端读取网站静态公告文件，发布公告不再需要更新 App；公告不经过 D1 数据库</li></ul></div>
 <div class="log-item"><span class="log-date">2.12.2</span><ul><li>App 内称号管理支持编辑、停用和删除，运营管理员同样可用</li></ul></div>
 <div class="log-item"><span class="log-date">2.12.1</span><ul><li>App 内称号管理的颜色改为固定五种预设：绿 / 蓝 / 紫 / 金 / 红，不再手填颜色</li></ul></div>
 <div class="log-item"><span class="log-date">2.12.0</span><ul><li>雨课堂「正在上课」改为点课自动进入；遇到动态码时提示前往微信扫码进入课堂</li><li>投票后贡献值 +1，之前投过的票也会自动计入；贡献值明细新增投票分</li><li>「我的」页面贡献值显示自己的排名</li><li>管理后台评价数量显示真实数量，不再显示 200+</li><li>获得贡献榜称号 / 定制称号时，消息中心会收到提醒</li><li>管理员和运营管理员可在 App 内「称号管理」查看现有称号并添加新称号</li><li>运营管理员可使用老师 / 课程评价等全部普通用户功能</li></ul></div>
@@ -297,6 +298,13 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
       <button class="upd-ghost" onclick="hideUpdate(false)">知道了</button>
       <button class="upd-main" onclick="hideUpdate(true)">不再提醒</button>
     </div>
+  </div>
+</div>
+<div class="mask" id="annMask">
+  <div class="upd">
+    <h3><span id="annTitle">公告</span><button class="upd-x" onclick="hideAnnouncement()" aria-label="关闭">✕</button></h3>
+    <div class="upd-body" id="annBody" style="white-space:pre-wrap"></div>
+    <div class="upd-actions"><button class="upd-ghost" onclick="hideAnnouncement()">知道了</button></div>
   </div>
 </div>
 <!-- 登录 / 注册 -->
@@ -589,8 +597,9 @@ window.addEventListener('hashchange', function () { render(hashPage()); });
 
 /* ===== 更新提示弹窗（改 DW_UPDATE.ver 即可让弹窗重新出现）===== */
 var DW_UPDATE = {
-  ver: '2.12.2',
-  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.12.2 更新</div>'
+  ver: '2.13.0',
+  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.13.0 更新</div>'
+        + '<div>新增实时公告弹窗：公告改为网站静态文件，发公告不需要更新 App、不走 D1</div>'
         + '<div>App 称号管理支持编辑、停用、删除（管理员 / 运营管理员）</div>'
         + '<div>App 内称号管理改为五种预设渐变：绿 / 蓝 / 紫 / 金 / 红</div>'
         + '<div>雨课堂点课自动进课堂；遇到动态码提示去微信扫码</div>'
@@ -781,6 +790,7 @@ DW_UPDATE.body = DW_UPDATE.body.replace('{{DL}}', dwDlHtml());
 function hideUpdate(persist) {
   document.getElementById('updMask').classList.remove('show');
   if (persist) { try { localStorage.setItem('dw_update_seen', DW_UPDATE.ver); } catch (e) {} }
+  if (typeof checkAnnouncement === 'function') setTimeout(checkAnnouncement, 300);
 }
 (function showUpdate() {
   try { if (localStorage.getItem('dw_update_seen') === DW_UPDATE.ver) return; } catch (e) {}
@@ -789,6 +799,48 @@ function hideUpdate(persist) {
   m.addEventListener('click', function (e) { if (e.target === m) hideUpdate(false); });
   setTimeout(function () { m.classList.add('show'); }, 600);
 })();
+
+/* ===== 实时公告：静态 announcement.json，不经过数据库 ===== */
+var announceP = null;
+function hideAnnouncement() {
+  var m = document.getElementById('annMask');
+  var id = m.getAttribute('data-id') || '';
+  m.classList.remove('show');
+  if (id) { try { localStorage.setItem('dw_announcement_seen', id); } catch (e) {} }
+}
+function checkAnnouncement() {
+  if (document.hidden || announceP) return announceP;
+  var upd = document.getElementById('updMask');
+  if (upd && upd.classList.contains('show')) return;
+  announceP = fetch('announcement.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (a) {
+      announceP = null;
+      if (!a) return;
+      var enabled = a.enabled === true || a.enabled === 1 || a.enabled === '1' || a.enabled === 'true';
+      if (!enabled || !a.id) return;
+      var id = String(a.id);
+      var body = String(a.body || '');
+      if (!body.trim()) return;
+      var seen = '';
+      try { seen = localStorage.getItem('dw_announcement_seen') || ''; } catch (e) {}
+      if (seen === id) return;
+      var up = document.getElementById('updMask');
+      if (up && up.classList.contains('show')) return;
+      document.getElementById('annTitle').textContent = String(a.title || '公告');
+      document.getElementById('annBody').textContent = body;
+      var m = document.getElementById('annMask');
+      m.setAttribute('data-id', id);
+      m.classList.add('show');
+    })
+    .catch(function () { announceP = null; });
+  return announceP;
+}
+setTimeout(checkAnnouncement, 1200);
+setInterval(function () { if (!document.hidden) checkAnnouncement(); }, 60000);
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) checkAnnouncement();
+});
 
 /* ===== 登录 / 注册（与两个评价页共用同一个账号和 tr_token）===== */
 var API = 'https://teacher-rating-api.pages.dev';
