@@ -27,6 +27,9 @@ public class TitleAdminPage {
     private static final String[] MODE_VALUES = {"redeem", "exclusive", "rank"};
     private static final String[] BOARD_LABELS = {"总榜", "月榜"};
     private static final String[] BOARD_VALUES = {"total", "month"};
+    private static final String[] COLOR_LABELS = {"绿", "蓝", "紫", "金", "红"};
+    private static final String[] COLOR_FROM = {"#38A169", "#2B6CB0", "#6B46C1", "#D69E2E", "#C53030"};
+    private static final String[] COLOR_TO = {"#2C7A7B", "#1A4E86", "#B83280", "#DD6B20", "#742A2A"};
 
     public static MainActivity.Page page(final Activity a, final MainActivity host) {
         final LinearLayout inner = Ui.column(a);
@@ -271,12 +274,14 @@ public class TitleAdminPage {
 
         LinearLayout colorCard = Ui.card(a);
         colorCard.addView(Ui.sectionTitle(a, "颜色"));
-        final EditText colorFrom = Ui.input(a, "#2B6CB0", InputType.TYPE_CLASS_TEXT);
-        colorFrom.setHint("起始颜色 #RRGGBB");
-        final EditText colorTo = Ui.input(a, "#1A4E86", InputType.TYPE_CLASS_TEXT);
-        colorTo.setHint("结束颜色 #RRGGBB");
-        colorCard.addView(colorFrom);
-        colorCard.addView(colorTo);
+        final Spinner color = new Spinner(a);
+        ArrayAdapter<String> ca = new ArrayAdapter<String>(a,
+                android.R.layout.simple_spinner_item, COLOR_LABELS);
+        ca.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        color.setAdapter(ca);
+        color.setSelection(1);
+        colorCard.addView(Ui.hint(a, "与网页后台一致，只能从五种预设渐变里选：绿 / 蓝 / 紫 / 金 / 红。"));
+        colorCard.addView(color);
         inner.addView(colorCard);
 
         final TextView err = Ui.tv(a, "", 12.5f, 0xFFC53030, false);
@@ -300,14 +305,12 @@ public class TitleAdminPage {
                 String bd = BOARD_VALUES[Math.max(0, Math.min(BOARD_VALUES.length - 1,
                         board.getSelectedItemPosition()))];
                 boolean isPersonal = personal.isChecked();
-                String cf = colorFrom.getText().toString().trim();
-                String ct = colorTo.getText().toString().trim();
+                int cIdx = Math.max(0, Math.min(COLOR_LABELS.length - 1, color.getSelectedItemPosition()));
+                String cf = COLOR_FROM[cIdx];
+                String ct = COLOR_TO[cIdx];
                 if (nm.length() == 0) { err.setText("先填称号名称"); return; }
                 if (isPersonal && !"exclusive".equals(md)) {
                     err.setText("个人定制只能用于专属称号"); return;
-                }
-                if (!cf.matches("#[0-9A-Fa-f]{6}") || !ct.matches("#[0-9A-Fa-f]{6}")) {
-                    err.setText("颜色要填 #RRGGBB，例如 #2B6CB0"); return;
                 }
                 long min = 1, max = 10, seq = 0;
                 if ("rank".equals(md)) {
