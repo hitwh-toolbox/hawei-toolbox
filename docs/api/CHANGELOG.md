@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+- **2.14.1**：新增 `GET /api/staff/ideas/<id>/voters`（管理员 / 运营管理员），按选项返回投票人昵称、编号和头像版本；App 管理员投票卡片常显结果，点选项查看名单。
 - **2.14.0**：`POST /api/ideas` 支持可选 `images` 数组（最多 3 张 base64 JPG/PNG/WebP，单张压缩后不超过 900KB）；`GET /api/ideas` 的每个想法新增 `images`；新增 `GET /api/idea/image/<key>` 出图。
 - **2.14.0**：新增公开 `GET /api/announcement` 和仅管理员 `POST /api/staff/announcement`（`action=send` / `action=disable`）；网站 `/announcement.json` 会优先返回管理员公告，后端不可用时回退到静态文件。
 

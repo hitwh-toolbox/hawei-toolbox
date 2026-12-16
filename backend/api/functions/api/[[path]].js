@@ -174,6 +174,8 @@ if (p === '/api/staff/announcement' && m === 'POST') return saveAnnouncement(req
   if (p === '/api/ideas' && m === 'POST') return createIdea(req, env);
   hit = p.match(/^\/api\/idea\/image\/([a-f0-9]{16,64})$/);
   if (hit && m === 'GET') return ideaImage(env, hit[1]);
+  hit = p.match(/^\/api\/staff\/ideas\/(\d+)\/voters$/);
+  if (hit && m === 'GET') return ideaVoters(req, env, Number(hit[1]));
   hit = p.match(/^\/api\/ideas\/(\d+)\/vote$/);
   if (hit && m === 'POST') return voteIdea(req, env, Number(hit[1]));
   hit = p.match(/^\/api\/ideas\/(\d+)\/close$/);
@@ -6045,6 +6047,54 @@ async function ideaImage(env, key) {
       'Content-Type': row.mime || 'image/jpeg',
       'Cache-Control': 'public, max-age=31536000, immutable',
     },
+  });
+}
+
+// 管理员看每个选项的投票人；只返回昵称 / 编号 / 头像版本，不返回登录信息。
+async function ideaVoters(req, env, id) {
+  const u = await requireActive(req, env);
+  if (!isStaffUser(u)) throw new HttpError(403, 'forbidden', '只有管理员能看投票人');
+  await ensureIdeaTables(env);
+  await ensureAvatarTable(env);
+  const idea = await env.DB.prepare(
+    'SELECT id, title, status FROM ideas WHERE id=?'
+  ).bind(id).first();
+  if (!idea) throw new HttpError(404, 'not_found', '这个想法已经不在了');
+  const os = await env.DB.prepare(
+    'SELECT id, label FROM idea_options WHERE idea_id=? ORDER BY sort, id'
+  ).bind(id).all();
+  const opts = os.results || [];
+  const rs = await env.DB.prepare(
+    'SELECT v.user_id, v.choice, v.created_at, u.nickname, u.seq, av.ver AS avatar_ver ' +
+    'FROM idea_votes v LEFT JOIN users u ON u.id=v.user_id ' +
+    'LEFT JOIN avatars av ON av.user_id=v.user_id ' +
+    'WHERE v.idea_id=? ORDER BY v.created_at ASC, v.user_id ASC'
+  ).bind(id).all();
+  const by = {};
+  for (const r of (rs.results || [])) {
+    const raw = String(r.choice == null ? '' : r.choice);
+    let target = null;
+    if (raw === 'a') target = opts[0] || null;
+    else if (raw === 'b') target = opts[1] || opts[0] || null;
+    else target = opts.find((o) => String(o.id) === raw) || null;
+    if (!target) continue;
+    (by[target.id] = by[target.id] || []).push({
+      id: r.user_id,
+      nickname: r.nickname || '已注销用户',
+      seq: r.seq || 0,
+      avatar_ver: r.avatar_ver || 0,
+      created_at: r.created_at,
+    });
+  }
+  return json({
+    ok: true,
+    idea: { id: idea.id, title: idea.title, status: idea.status },
+    options: opts.map((o) => ({
+      id: o.id,
+      label: o.label,
+      count: (by[o.id] || []).length,
+      voters: by[o.id] || [],
+    })),
   });
 }
 

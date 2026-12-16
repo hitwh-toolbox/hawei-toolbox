@@ -174,7 +174,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   </div>
   <div style="display:flex;align-items:center;gap:10px">
     <div id="userbar"></div>
-<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.14.0.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
+<a class="log-btn apk-btn" href="app.apk" download="哈威工具箱-2.14.1.apk" title="下载安卓 App">⬇<span class="hb-txt"> App下载</span></a>
   </div>
 </header>
 <main>
@@ -189,6 +189,7 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,130,206,.
   <div id="logs" class="page">
     <h2 class="page-title">📋 更新日志 <button onclick="showPage('home')">← 返回首页</button></h2>
 <div class="card logs-card">
+<div class="log-item"><span class="log-date">2.14.1</span><ul><li>管理员点击投票选项可查看投票人；投票页对管理员常显当前票数</li></ul></div>
 <div class="log-item"><span class="log-date">2.14.0</span><ul><li>管理员可在 App「我的 → 发公告」直接发布全局公告，其余用户约 1 分钟内收到</li><li>投票发布时支持最多 3 张照片</li></ul></div>
 <div class="log-item"><span class="log-date">2.13.0</span><ul><li>新增实时公告弹窗：App 和网页端读取网站静态公告文件，发布公告不再需要更新 App；公告不经过 D1 数据库</li></ul></div>
 <div class="log-item"><span class="log-date">2.12.2</span><ul><li>App 内称号管理支持编辑、停用和删除，运营管理员同样可用</li></ul></div>
@@ -598,8 +599,9 @@ window.addEventListener('hashchange', function () { render(hashPage()); });
 
 /* ===== 更新提示弹窗（改 DW_UPDATE.ver 即可让弹窗重新出现）===== */
 var DW_UPDATE = {
-  ver: '2.14.0',
-  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.14.0 更新</div>'
+  ver: '2.14.1',
+  body: '<div style="font-size:15px;font-weight:bold;color:#1A4E86;margin-bottom:10px;">🎉 2.14.1 更新</div>'
+        + '<div>管理员点击投票选项可查看投票人</div>'
         + '<div>管理员可在 App「我的 → 发公告」直接发布全局公告，其他用户约 1 分钟内收到</div>'
         + '<div>投票发布支持最多 3 张照片</div>'
         + '<div>App 内称号管理改为五种预设渐变：绿 / 蓝 / 紫 / 金 / 红</div>'

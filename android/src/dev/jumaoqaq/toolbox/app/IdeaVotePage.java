@@ -211,7 +211,47 @@ public class IdeaVotePage {
             card.addView(ir);
         }
 
-        if (open && !hasVoted) {
+        if (admin) {
+            if (opts.isEmpty()) {
+                card.addView(Ui.hint(a, "这个想法还没有选项。"));
+            } else {
+                TextView voterHint = Ui.tv(a, "管理员：点击任意选项查看投票人", 11f, Ui.TEXT_HINT, false);
+                voterHint.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 2));
+                card.addView(voterHint);
+                for (int i = 0; i < opts.size(); i++) {
+                    final Option opt = opts.get(i);
+                    final String letter = optionLetter(i);
+                    card.addView(resultRow(a, opt, letter, total, i == mineIndex, color(i),
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    showVoters(a, id, opt, letter);
+                                }
+                            }));
+                }
+                String footText = "共 " + total + " 票";
+                if (mineIndex >= 0 && mineIndex < opts.size()) {
+                    footText += " · 你投了「" + opts.get(mineIndex).label + "」";
+                } else if (hasVoted) {
+                    footText += " · 你已经投过票";
+                }
+                TextView foot = Ui.tv(a, footText, 11f, Ui.TEXT_HINT, false);
+                foot.setPadding(0, Ui.dp(a, 8), 0, 0);
+                card.addView(foot);
+                if (open && !hasVoted) {
+                    TextView voteTitle = Ui.tv(a, "我也投一票", 12f, Ui.TEXT_SUB, true);
+                    voteTitle.setPadding(0, Ui.dp(a, 10), 0, 0);
+                    card.addView(voteTitle);
+                    for (int i = 0; i < opts.size(); i++) {
+                        card.addView(optionButton(a, again, id, opts.get(i),
+                                color(i), optionLetter(i)));
+                    }
+                    TextView tip = Ui.tv(a, "点一个就投出去，投出后不能改", 11f, Ui.TEXT_HINT, false);
+                    tip.setPadding(0, Ui.dp(a, 8), 0, 0);
+                    card.addView(tip);
+                }
+            }
+        } else if (open && !hasVoted) {
             if (opts.isEmpty()) {
                 card.addView(Ui.hint(a, "这个想法还没有选项。"));
             } else {
@@ -226,7 +266,7 @@ public class IdeaVotePage {
         } else if (visible) {
             for (int i = 0; i < opts.size(); i++) {
                 card.addView(resultRow(a, opts.get(i), optionLetter(i), total,
-                        i == mineIndex, color(i)));
+                        i == mineIndex, color(i), null));
             }
             String footText = "共 " + total + " 票";
             if (mineIndex >= 0 && mineIndex < opts.size()) {
@@ -311,6 +351,86 @@ public class IdeaVotePage {
         return card;
     }
 
+    /** 管理员点选项：从后端拉这个选项的投票人并弹出名单。 */
+    private static void showVoters(final Activity a, final long ideaId,
+                                   final Option opt, final String letter) {
+        Net.call("GET", "/api/staff/ideas/" + ideaId + "/voters", null, Account.token(a),
+                new Net.Cb() {
+                    @Override
+                    public void ok(Object json) {
+                        Map<String, Object> m = Net.Json.obj(json);
+                        List<Object> options = Net.Json.arr(m, "options");
+                        Map<String, Object> target = null;
+                        for (Object o : options) {
+                            Map<String, Object> x = Net.Json.obj(o);
+                            if (opt.id > 0 && Net.Json.lng(x, "id", 0) == opt.id) {
+                                target = x;
+                                break;
+                            }
+                        }
+                        if (target == null && opt.label != null) {
+                            for (Object o : options) {
+                                Map<String, Object> x = Net.Json.obj(o);
+                                if (opt.label.equals(Net.Json.str(x, "label", ""))) {
+                                    target = x;
+                                    break;
+                                }
+                            }
+                        }
+                        List<Object> voters = target == null
+                                ? new ArrayList<Object>() : Net.Json.arr(target, "voters");
+                        LinearLayout list = Ui.column(a);
+                        if (voters.isEmpty()) {
+                            list.addView(Ui.hint(a, "还没有人投这个选项"));
+                        } else {
+                            for (Object vo : voters) {
+                                Map<String, Object> v = Net.Json.obj(vo);
+                                long uid = Net.Json.lng(v, "id", 0);
+                                String nick = Net.Json.str(v, "nickname", "用户");
+                                long ver = Net.Json.lng(v, "avatar_ver", 0);
+                                int seq = (int) Net.Json.num(v, "seq", 0);
+                                LinearLayout row = Ui.row(a);
+                                row.setGravity(Gravity.CENTER_VERTICAL);
+                                row.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 6));
+                                View av = Avatars.view(a, 30, uid, ver, nick);
+                                LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                                        Ui.dp(a, 30), Ui.dp(a, 30));
+                                alp.rightMargin = Ui.dp(a, 10);
+                                row.addView(av, alp);
+                                TextView name = Ui.tv(a, nick, 13f, Ui.TEXT_MAIN, true);
+                                row.addView(name, new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                                if (seq > 0) {
+                                    row.addView(Ui.tv(a, "#" + String.format(
+                                            java.util.Locale.US, "%05d", seq),
+                                            11f, Ui.TEXT_HINT, false));
+                                }
+                                list.addView(row);
+                            }
+                        }
+                        ScrollView sv = new ScrollView(a) {
+                            @Override
+                            protected void onMeasure(int widthSpec, int heightSpec) {
+                                int max = Ui.dp(a, 360);
+                                super.onMeasure(widthSpec,
+                                        View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST));
+                            }
+                        };
+                        sv.addView(list, new ScrollView.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                        Ui.fancyDialog(a, "投票人 · " + letter + " " + opt.label
+                                        + "（" + voters.size() + "）", sv,
+                                new String[]{"关闭"}, new int[]{0},
+                                new View.OnClickListener[]{null});
+                    }
+
+                    @Override
+                    public void fail(String msg) {
+                        Ui.toast(a, msg);
+                    }
+                });
+    }
+
     /** 未投票时：一行一个选项，点一下就进确认。 */
     private static View optionButton(final Activity a, final Runnable again,
                                      final long ideaId, final Option opt,
@@ -375,7 +495,8 @@ public class IdeaVotePage {
 
     /** 投票后 / 截止后：票数条 + 百分比，自己投的那个带「你投的」。 */
     private static View resultRow(Activity a, Option opt, String letter,
-                                  int total, boolean mine, int color) {
+                                  int total, boolean mine, int color,
+                                  View.OnClickListener click) {
         LinearLayout col = Ui.column(a);
         LinearLayout line = Ui.row(a);
         line.setGravity(Gravity.CENTER_VERTICAL);
@@ -417,6 +538,11 @@ public class IdeaVotePage {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.topMargin = Ui.dp(a, 10);
         col.setLayoutParams(clp);
+        if (click != null) {
+            col.setClickable(true);
+            col.setFocusable(true);
+            col.setOnClickListener(click);
+        }
         return col;
     }
 
