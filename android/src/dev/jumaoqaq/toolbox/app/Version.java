@@ -1,6 +1,8 @@
 package dev.jumaoqaq.toolbox.app;
 
+import android.app.Dialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -17,12 +19,18 @@ public class Version {
     public static final String HOME = "https://jumaoqaq.pages.dev/";
 
     /** 与网页版 DW_UPDATE.ver 保持一致的当前版本。网页端改版时同步改这里并重新打包。 */
-    public static final String APP_VER = "2.12.2";
+    public static final String APP_VER = "2.13.0";
 
     private static final String PREF = "dw_app";
     /** 自动检查的节流（10 分钟），避免每次切回前台都请求一次。 */
     private static long lastAutoCheck = 0L;
     private static final long AUTO_GAP = 10 * 60 * 1000L;
+    private static boolean updateDialogShowing = false;
+
+    /** 更新弹窗正在显示时，公告弹窗先让路，避免两个弹窗叠在一起。 */
+    public static boolean isUpdateDialogShowing() {
+        return updateDialogShowing;
+    }
 
     private static SharedPreferences sp(Context c) {
         return c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
@@ -140,7 +148,7 @@ public class Version {
                 + "点「下载安装包」直接下载，下载完自动进入安装界面。";
         if (body != null && body.length() > 0) text = text + "\n\n本次更新：\n" + body;
 
-        Ui.fancyDialog((android.app.Activity) c, "发现新版本 " + ver, Ui.tv(c, text, 13.5f,
+        final Dialog d = Ui.fancyDialog((android.app.Activity) c, "发现新版本 " + ver, Ui.tv(c, text, 13.5f,
                         Ui.TEXT_SUB, false),
                 new String[]{"知道了", "下载安装包"}, new int[]{0, 1},
                 new View.OnClickListener[]{
@@ -161,6 +169,13 @@ public class Version {
                             }
                         }
                 });
+        updateDialogShowing = true;
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface dialog) {
+                updateDialogShowing = false;
+            }
+        });
     }
 
     private static void markSeen(Context c, String ver) {

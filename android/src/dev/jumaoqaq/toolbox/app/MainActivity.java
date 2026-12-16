@@ -77,6 +77,17 @@ public class MainActivity extends Activity {
             badgeHandler.postDelayed(this, BADGE_POLL_MS);
         }
     };
+    /** 前台每 60 秒读一次静态公告；公告文件在 Cloudflare Pages，不经过 D1。 */
+    private static final long ANNOUNCE_POLL_MS = 60000L;
+    private final android.os.Handler announceHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable announcePoll = new Runnable() {
+        @Override
+        public void run() {
+            Announcement.check(MainActivity.this);
+            announceHandler.postDelayed(this, ANNOUNCE_POLL_MS);
+        }
+    };
     private final BadgeCenter.Listener badgeListener = new BadgeCenter.Listener() {
         @Override
         public void onBadge(int msgUnread, int adminPending) {
@@ -209,6 +220,8 @@ public class MainActivity extends Activity {
         refreshMineBadge();
         badgeHandler.removeCallbacks(badgePoll);
         badgeHandler.postDelayed(badgePoll, BADGE_POLL_MS);
+        announceHandler.removeCallbacks(announcePoll);
+        announceHandler.postDelayed(announcePoll, 1500);
         schedulePlayerFullscreen();
     }
 
@@ -246,6 +259,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         badgeHandler.removeCallbacks(badgePoll);
+        announceHandler.removeCallbacks(announcePoll);
         DataSync.onPause(this);
         WebPage.flushCookies();   // 内嵌网页的登录 cookie：退后台时落盘
     }
@@ -253,6 +267,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         badgeHandler.removeCallbacks(badgePoll);
+        announceHandler.removeCallbacks(announcePoll);
         BadgeCenter.removeListener(badgeListener);
         DataSync.unwatch();
         YktWeb.release(this);

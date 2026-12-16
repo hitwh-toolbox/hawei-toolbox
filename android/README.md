@@ -4,7 +4,7 @@
 
 - 包名：`dev.jumaoqaq.toolbox.app`
 - 最低系统：Android 5.0（API 21）
-- 当前源码版本：2.9.3（以 `src/.../Version.java` 的 `APP_VER` 为准）
+- 当前源码版本：2.13.0（以 `src/.../Version.java` 的 `APP_VER` 为准）
 
 ## 目录
 
