@@ -916,15 +916,15 @@ async function monthlyContributionStats(env, u, monthKey) {
   };
 }
 
-// 我自己的贡献值明细（总榜 + 当前周期月榜，现算）
+// 我自己的贡献值明细（明细现算；完整总榜/月榜按天缓存，只用来取自己的名次）
 async function myContribution(req, env) {
   const u = await requireActive(req, env);
   await ensureContributionTables(env);
   const s = await contributionStats(env, u);
   const monthKey = shCycleKey(Date.now());
   const month = await monthlyContributionStats(env, u, monthKey);
-  const totalAll = await computeTotalRank(env, true);
-  const monthAll = await computeMonthRank(env, monthKey, true);
+  const totalAll = await getContributionRankAll(env, 'total', null);
+  const monthAll = await getContributionRankAll(env, 'month', monthKey);
   const rankOf = (list) => {
     const i = list.findIndex((x) => Number(x.id) === Number(u.id));
     return i >= 0 ? i + 1 : 0;
@@ -934,6 +934,31 @@ async function myContribution(req, env) {
     contribution: { ...s, rank: rankOf(totalAll) },
     month: { ...month, rank: rankOf(monthAll) },
   });
+}
+
+// 个人排名用的完整榜单缓存：每个榜单每天只全量计算一次，之后 /api/contribution 只读一条缓存行。
+// 排行榜 / 称号仍走 getContributionRank 的前十缓存；这里不参与投票后即时刷新，避免每次投票都扫全量用户。
+async function getContributionRankAll(env, board, monthKey) {
+  await ensureContributionTables(env);
+  const now = Date.now();
+  const slot = board === 'total' ? 'full:total' : 'full:month:' + monthKey;
+  const cached = await env.DB.prepare(
+    'SELECT computed_at, payload FROM contribution_rank WHERE slot=?'
+  ).bind(slot).first();
+  if (cached && localDay(cached.computed_at) === localDay(now)) {
+    try {
+      const list = JSON.parse(cached.payload);
+      if (Array.isArray(list)) return list;
+    } catch (e) { /* fall through and rebuild */ }
+  }
+  const list = board === 'total'
+    ? await computeTotalRank(env, true)
+    : await computeMonthRank(env, monthKey, true);
+  await env.DB.prepare(
+    'INSERT INTO contribution_rank (slot, computed_at, payload) VALUES (?,?,?) ' +
+    'ON CONFLICT(slot) DO UPDATE SET computed_at=excluded.computed_at, payload=excluded.payload'
+  ).bind(slot, now, JSON.stringify(list)).run();
+  return list;
 }
 
 // 管理员给反馈/举报的提交者加贡献值：反馈建议 +3、举报 +1（分值前端给，后端限 0~10）。
@@ -5762,7 +5787,6 @@ async function listIdeas(req, env) {
 
 async function voteIdea(req, env, id) {
   await ensureIdeaTables(env);
-  await ensureContributionTables(env);
   const u = await requireActive(req, env);
   const b = await body(req);
   const idea = await env.DB.prepare('SELECT id, status FROM ideas WHERE id=?').bind(id).first();
@@ -5796,9 +5820,6 @@ async function voteIdea(req, env, id) {
   if (!r || !r.meta || r.meta.changes !== 1) {
     throw new HttpError(409, 'already_voted', '这个想法你已经投过了');
   }
-  // 投票 +1 贡献值；贡献榜缓存立即失效，避免刚投完榜还停在旧分数。
-  await env.DB.prepare('DELETE FROM contribution_rank WHERE slot IN (?,?)')
-    .bind('total', 'month:' + shCycleKey(Date.now())).run();
   const cs = await env.DB.prepare(
     'SELECT choice, COUNT(*) AS n FROM idea_votes WHERE idea_id=? GROUP BY choice'
   ).bind(id).all();

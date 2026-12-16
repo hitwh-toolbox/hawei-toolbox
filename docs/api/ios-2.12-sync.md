@@ -59,7 +59,7 @@
 {"id": 6, "nickname": "同学", "score": 12.5, "votes": 2}
 ```
 
-总榜行保留 `days/reviews/adds/bonus/votes`，月榜行保留 `login_days/reviews/adds/bonus/votes`。榜单仍按自然日缓存，但用户投票后会立即失效，下一次请求会重算。
+总榜行保留 `days/reviews/adds/bonus/votes`，月榜行保留 `login_days/reviews/adds/bonus/votes`。榜单按自然日缓存，不因投票即时重算；投票后贡献分明细会立即 +1，榜单 / 个人排名在下一次每日缓存刷新时更新。
 
 ### 2.3 `POST /api/ideas/{id}/vote`
 
@@ -197,7 +197,7 @@ Android 2.12.0 已接入称号管理页面；iOS 如果也有管理员 / 运营�
 ## 8. 验收清单
 
 1. `GET /api/contribution` 返回 `votes`、`rank`，投票后分数 +1；历史投票计入；
-2. `GET /api/contribution/rank` 每行带 `votes`，投票后榜单缓存会刷新；
+2. `GET /api/contribution/rank` 每行带 `votes`，投票后贡献分明细立即 +1，榜单 / 个人排名按每日缓存刷新；
 3. `GET /api/notifications` 能看到 `src="ti"` 称号消息，`GET /api/badge?since=` 的 `notif.title` 正确；
 4. 运营管理员 / 管理员调用 `GET /api/staff/titles` 成功；`POST /api/staff/title` 能新增、编辑、停用、删除；普通用户 403；
 5. 运营管理员可以提交和修改自己的老师 / 课程评价；

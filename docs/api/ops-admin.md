@@ -312,7 +312,7 @@ GET  /api/badge?since=<毫秒>                 红点计数（notif.ticket）
 #### GET /api/contribution/rank?board=total|month
 
 返回 `{ ok, board, month, list, updated_at, me }`（`month` 仅 `board=month` 时有值；`me` 是当前用户 id；`updated_at` 是缓存时间）。
-每行：`id, nickname, avatar_ver, score` +（总榜 `days/reviews/adds/bonus/votes`；月榜 `login_days/reviews/adds/bonus/votes`）+ 称号字段 `title, title_icon, title_color_from, title_color_to, title_text_color`。榜单按自然日缓存，不是实时；2.12.0 起用户投票后缓存会立即失效。未登录 401。
+每行：`id, nickname, avatar_ver, score` +（总榜 `days/reviews/adds/bonus/votes`；月榜 `login_days/reviews/adds/bonus/votes`）+ 称号字段 `title, title_icon, title_color_from, title_color_to, title_text_color`。榜单按自然日缓存，不是实时；投票后贡献分明细立即 +1，但榜单 / 个人排名在下一次每日缓存刷新时更新。未登录 401。
 
 #### 消息中心与红点
 
